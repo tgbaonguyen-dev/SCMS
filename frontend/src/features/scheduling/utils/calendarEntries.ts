@@ -1,10 +1,10 @@
 import type { CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
 import type { RoomClosureDto } from '@/features/catalog/types/closure.types'
 import type { CalendarSession } from '@/features/scheduling/types/classManagement.types'
-import { formatTimeRange } from '@/features/scheduling/utils/classSchedule'
+import { formatTimeRange, statusTone } from '@/features/scheduling/utils/classSchedule'
 import { type CalendarTheme, getSportTheme } from '@/features/scheduling/utils/sportTheme'
-import { addDaysIso, formatTimeVn, todayIsoVn } from '@/utils/date'
-import { CLOSURE_TYPE_META, getEnumMeta } from '@/utils/enumLabels'
+import { addDaysIso, todayIsoVn } from '@/utils/date'
+import { CLOSURE_TYPE_META, SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 
 /** Figma 150:307 maintenance block. */
 export const BLOCKED_THEME: CalendarTheme = {
@@ -25,20 +25,22 @@ export function sessionEntry(
 ): CalendarEntry {
   const dateIso = todayIsoVn(new Date(session.startsAt))
   const cancelled = session.status === 'CANCELLED'
-  const state = cancelled ? 'Đã hủy' : session.status === 'COMPLETED' ? 'Đã hoàn thành' : undefined
+  const meta = SESSION_STATUS_META[session.status]
+  const status = meta && session.status !== 'DRAFT' ? { label: meta.label, tone: statusTone(meta) } : undefined
   // A substitute session keeps its marker after it is finished or cancelled (UC34).
-  const note = [session.sessionType === 'MAKEUP' ? 'Học bù' : session.sessionType === 'EXTRA' ? 'Bổ sung' : undefined, session.isSubstitute ? 'Dạy thay' : undefined, state].filter(Boolean).join(' · ') || undefined
+  const note = [session.sessionType === 'MAKEUP' ? 'Học bù' : session.sessionType === 'EXTRA' ? 'Bổ sung' : undefined, session.isSubstitute ? 'Dạy thay' : undefined].filter(Boolean).join(' · ') || undefined
   return {
     key: `session-${session.id}`,
     dateIso,
     startMinutes: minutesIn(dateIso, session.startsAt),
     endMinutes: minutesIn(dateIso, session.endsAt),
     title: session.className,
-    meta: `${formatTimeVn(session.startsAt)} · ${view === 'room' ? session.roomName : session.coachName}`,
+    meta: view === 'room' ? session.roomName : session.coachName,
     note,
+    status,
     theme: cancelled ? BLOCKED_THEME : getSportTheme(session.sportName),
     cancelled,
-    label: [formatTimeRange(session.startsAt, session.endsAt), session.className, session.roomName, session.coachName, note]
+    label: [formatTimeRange(session.startsAt, session.endsAt), session.className, session.roomName, session.coachName, note, status?.label]
       .filter(Boolean).join(' · '),
     ...extra,
   }
@@ -62,9 +64,9 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
           dateIso,
           startMinutes,
           endMinutes,
-          title: closure.reason || type,
-          meta: hours,
-          note: `${closure.roomName} · ${type}`,
+          title: type,
+          meta: closure.roomName,
+          note: closure.reason || (startMinutes === 0 && endMinutes === 1440 ? hours : undefined),
           theme: BLOCKED_THEME,
           label: `Khóa phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
         }

@@ -171,7 +171,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           role="alert"
           className="flex flex-col items-center gap-4 rounded-[4px] border border-border-subtle bg-bg-elevated p-10 text-center"
         >
-          <p className="font-display text-[18px] font-bold uppercase text-text-primary">
+          <p className="font-sans text-[18px] font-bold uppercase text-text-primary">
             Không tìm thấy lớp học
           </p>
           <p className="font-sans text-[15px] text-text-secondary">
@@ -308,7 +308,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             </span>
           </div>
 
-          <h2 className="font-display text-[32px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[36px]">
+          <h2 className="font-sans text-[32px] font-bold uppercase leading-[1.2] text-text-primary sm:text-[36px]">
             {cls.name}
           </h2>
 
@@ -329,7 +329,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
 
           <SpotlightCard className="rounded-[4px] border border-white/[0.1] bg-[rgba(14,15,19,0.84)] p-[24px] backdrop-blur-[8px]">
             <div className="flex flex-col gap-[14px]">
-              <h3 className="font-display text-[16px] font-bold uppercase text-text-primary">
+              <h3 className="font-sans text-[16px] font-bold uppercase text-text-primary">
                 LỚP ĐANG MỞ ĐĂNG KÝ GỢI Ý
               </h3>
 
@@ -382,7 +382,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               <span className="font-sans text-[12px] font-semibold tracking-[0.5px] text-status-danger uppercase">
                 Đã đầy chỗ
               </span>
-              <p className="whitespace-nowrap font-display text-[32px] font-bold leading-[1.2] tabular-nums text-text-muted">
+              <p className="whitespace-nowrap font-sans text-[32px] font-bold leading-[1.2] tabular-nums text-text-muted">
                 {cls.priceVnd === 0 ? '0 ₫' : formatVnd(cls.priceVnd)}
               </p>
               <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
@@ -444,10 +444,10 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
         >
           {/* Hero Headline */}
           <div className="flex max-w-[780px] flex-col gap-2">
-            <h1 className="font-display text-[34px] font-bold uppercase leading-[1.12] tracking-[-0.01em] text-white sm:text-[48px] lg:text-[54px]">
+            <h1 className="font-sans text-[34px] font-bold uppercase leading-[1.12] tracking-[-0.01em] text-white sm:text-[48px] lg:text-[54px]">
               {cls.name}
             </h1>
-            <p className="font-display text-[20px] font-bold italic uppercase tracking-[0.04em] text-brand-orange sm:text-[26px]">
+            <p className="font-sans text-[20px] font-bold italic uppercase tracking-[0.04em] text-brand-orange sm:text-[26px]">
               {cls.sportName} · {cls.level}
               {cls.totalSessions > 0 ? ` · ${cls.totalSessions} BUỔI` : ''}
             </p>
@@ -504,7 +504,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           }
         >
           <div className="flex flex-col gap-1 lg:col-span-4">
-            <h2 className="font-display text-[24px] font-bold uppercase leading-[1.15] sm:text-[28px]">
+            <h2 className="font-sans text-[24px] font-bold uppercase leading-[1.15] sm:text-[28px]">
               <span className="text-brand-orange">MỤC TIÊU</span>{' '}
               <span className="text-text-primary">KHÓA HỌC</span>
             </h2>
@@ -529,7 +529,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
             {[0, 1, 2, 3].map((i) => (
               <div
                 key={i}
-                className="inline-flex items-center gap-3 font-display text-[17px] font-bold italic tracking-[0.06em] text-brand-orange uppercase"
+                className="inline-flex items-center gap-3 font-sans text-[17px] font-bold italic tracking-[0.06em] text-brand-orange uppercase"
               >
                 <img src={boltIcon} alt="" width={16} height={16} className="shrink-0" />
                 <span>KINETRA SPORTS CENTER</span>
@@ -558,12 +558,12 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 <p className="font-sans text-[11px] font-semibold tracking-[0.12em] text-brand-orange uppercase">
                   Nội dung đào tạo
                 </p>
-                <h3 className="mt-1 font-display text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
+                <h3 className="mt-1 font-sans text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
                   ĐỀ CƯƠNG KHÓA HỌC
                 </h3>
               </div>
               {cls.totalSessions > 0 && (
-                <span className="font-display text-[14px] font-bold italic tabular-nums text-text-muted uppercase">
+                <span className="font-sans text-[14px] font-bold italic tabular-nums text-text-muted uppercase">
                   {cls.totalSessions} BUỔI
                 </span>
               )}
@@ -580,11 +580,11 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                     key={week.label}
                     className="group flex items-start gap-4 rounded-[4px] border border-border-default bg-[#0c0c0e] p-5 transition-colors hover:border-brand-orange/45"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-brand-orange font-display text-[15px] font-bold tabular-nums text-text-inverse">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[3px] bg-brand-orange font-sans text-[15px] font-bold tabular-nums text-text-inverse">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <div className="flex min-w-0 flex-col gap-1">
-                      <p className="font-display text-[15px] font-bold italic uppercase text-brand-orange">
+                      <p className="font-sans text-[15px] font-bold italic uppercase text-brand-orange">
                         {week.label}
                       </p>
                       <p className="whitespace-pre-wrap font-sans text-[14px] leading-[1.6] text-text-secondary">
@@ -604,7 +604,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                 <p className="font-sans text-[11px] font-semibold tracking-[0.12em] text-brand-orange uppercase">
                   Lịch học dự kiến
                 </p>
-                <h3 className="mt-1 font-display text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
+                <h3 className="mt-1 font-sans text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
                   CÁC BUỔI HỌC TRONG KHÓA
                 </h3>
               </div>
@@ -630,7 +630,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
                           className="flex items-center justify-between gap-3 rounded-[3px] border border-border-divider bg-[#0c0c0e] px-4 py-3 font-sans text-[13px]"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
+                            <span className="font-sans text-[14px] font-bold tabular-nums text-brand-orange">
                               {String(ses.index).padStart(2, '0')}
                             </span>
                             <div className="min-w-0">
@@ -657,7 +657,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               <p className="font-sans text-[11px] font-semibold tracking-[0.12em] text-brand-orange uppercase">
                 Giảng dạy trực tiếp
               </p>
-              <h3 className="mt-1 font-display text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
+              <h3 className="mt-1 font-sans text-[24px] font-bold uppercase text-text-primary sm:text-[28px]">
                 HUẤN LUYỆN VIÊN PHỤ TRÁCH
               </h3>
             </div>
@@ -674,10 +674,10 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               <div className="flex flex-col justify-between gap-5 p-6">
                 <div className="flex flex-col gap-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="inline-flex h-7 items-center justify-center rounded-[2px] bg-brand-orange px-2 font-display text-[12px] font-bold tracking-[0.06em] text-text-inverse uppercase">
+                    <span className="inline-flex h-7 items-center justify-center rounded-[2px] bg-brand-orange px-2 font-sans text-[12px] font-bold tracking-[0.06em] text-text-inverse uppercase">
                       HLV
                     </span>
-                    <h4 className="font-display text-[22px] font-bold italic uppercase text-text-primary">
+                    <h4 className="font-sans text-[22px] font-bold italic uppercase text-text-primary">
                       {coachDisplayName}
                     </h4>
                   </div>
@@ -745,7 +745,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
               </div>
 
               <p
-                className={`whitespace-nowrap font-display text-[36px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
+                className={`whitespace-nowrap font-sans text-[36px] font-bold leading-none tracking-[-0.02em] tabular-nums ${
                   cls.priceVnd === 0 ? 'text-status-success' : 'text-text-primary'
                 }`}
               >
@@ -878,7 +878,7 @@ export function ClassDetailPage({ classId, onNavigate, onLoggedOut }: ClassDetai
           }}
         >
           <div className="flex flex-col gap-[16px]">
-            <h3 className="font-display text-[20px] font-bold uppercase text-text-primary">
+            <h3 className="font-sans text-[20px] font-bold uppercase text-text-primary">
               {cls.name}
             </h3>
 

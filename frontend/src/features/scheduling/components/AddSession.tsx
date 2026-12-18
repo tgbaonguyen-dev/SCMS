@@ -1,3 +1,5 @@
+import { TimeField } from '@/components/ui/TimeField'
+import { normalizeTimeInput } from '@/utils/date'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { getPublicOpeningHoursApi } from '@/features/catalog/api/publicApi'
 import { sessionDurationError } from '@/features/scheduling/schemas/classValidation'
@@ -58,14 +60,18 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
         ? 'Chọn giờ trong khoảng ' + schedule.openTime + ' – ' + schedule.closeTime : '')
   if (!open) return <Button data-testid="add-session" variant="secondary" onClick={() => setOpen(true)}>Thêm buổi học</Button>
 
+  const starts = normalizeTimeInput(slot.start)
+  const ends = normalizeTimeInput(slot.end)
+  const validTimeRange = starts !== null && ends !== null && starts < ends
+
   function save() {
-    if (!coachId) return
+    if (!coachId || !validTimeRange) return
     void run(async () => {
       onBusy?.(true)
       try {
         await httpRequest<ClassSession>('/api/sessions', { method: 'POST', body: {
           classId: record.id, roomId: slot.roomId, coachId,
-          startsAt: vnDateTimeToIso(slot.date, slot.start), endsAt: vnDateTimeToIso(slot.date, slot.end),
+          startsAt: vnDateTimeToIso(slot.date, starts), endsAt: vnDateTimeToIso(slot.date, ends),
           sessionType: sourceId ? 'MAKEUP' : 'EXTRA', makeupForSessionId: sourceId,
           cancelOriginal: !!original, reason: reason.trim(), isEmergency: emergency,
         } })
@@ -96,13 +102,13 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
     </label>
     <div className="grid gap-2 sm:grid-cols-3">
       <label>Ngày học<DatePicker required className="w-full rounded border border-border-divider p-2" min={todayIsoVn()} value={slot.date} onChange={e => changeTime({date:e.target.value})} /></label>
-      <label>Bắt đầu<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.start} onChange={e => changeTime({start:e.target.value})} /></label>
-      <label>Kết thúc<input type="time" className="block w-full rounded border border-border-divider p-2" value={slot.end} onChange={e => changeTime({end:e.target.value})} /></label>
+      <TimeField label="Bắt đầu" required value={slot.start} onValueChange={(start) => changeTime({ start })} />
+      <TimeField label="Kết thúc" required value={slot.end} onValueChange={(end) => changeTime({ end })} />
     </div>
     {timeError && <p role="status">{timeError}</p>}
     {hours.resource.status === 'error' && <button type="button" onClick={hours.retry}>Thử tải lại giờ mở cửa</button>}
     {rooms.resource.status === 'error' ? <button type="button" onClick={rooms.retry}>Không tải được phòng. Thử lại</button>
-      : <SlotPicker classId={record.id} rooms={eligible} coachId={coachId} value={slot} onChange={setSlot} excludeId={original?.id} />}
+      : <SlotPicker classId={record.id} rooms={eligible} coachId={coachId} value={{ ...slot, start: starts ?? '', end: ends ?? '' }} onChange={setSlot} excludeId={original?.id} />}
     <p>{eligible.find(r => r.id === slot.roomId)?.name ?? 'Chọn một ô trống trên lịch'} · Không thu thêm học phí
       {slot.date > record.endDate && ' · Kết thúc lớp ngày ' + formatDateVn(slot.date)}</p>
     <label className="flex items-center gap-2"><Checkbox checked={emergency} onChange={e => setEmergency(e.target.checked)} />Cho phép thay đổi sát giờ</label>
@@ -111,7 +117,7 @@ export function AddSession({ record, coaches, original, onSaved, onBusy }: Props
     </label>
     <div className="flex flex-wrap gap-3">
       {!original && <Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button>}
-      <Button data-testid="save-session" disabled={pending || !!timeError || !coachId || !slot.date || !slot.start || !slot.end || slot.start >= slot.end ||
+      <Button data-testid="save-session" disabled={pending || !!timeError || !coachId || !slot.date || !validTimeRange ||
         !eligible.some(r => r.id === slot.roomId) || ((!!original || emergency || !!reason.trim()) && reason.trim().length < 5)}
         onClick={save}>{original ? 'Xác nhận hủy và xếp bù' : 'Lưu buổi học'}</Button>
     </div>

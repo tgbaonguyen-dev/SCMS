@@ -53,7 +53,7 @@ export function OtpInput({
             <div
               key={index}
               className={cn(
-                'relative flex h-[54px] w-full max-w-[64px] flex-1 items-center justify-center rounded-[4px] border font-display text-[32px] font-bold uppercase leading-[1.2] transition-all duration-150 sm:h-[58px] sm:text-[40px]',
+                'relative flex h-[54px] w-full max-w-[64px] flex-1 items-center justify-center rounded-[4px] border font-sans text-[32px] font-bold uppercase leading-[1.2] transition-all duration-150 sm:h-[58px] sm:text-[40px]',
                 hasError
                   ? 'border-[1.5px] border-status-danger bg-bg-elevated text-text-muted'
                   : slot.isActive

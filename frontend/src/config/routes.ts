@@ -55,6 +55,7 @@ export const ROUTES = {
     MEMBER_PROFILE: '/coach/member-profile',
     AI_RECOMMENDATIONS: '/coach/ai-recommendations',
     REPORTS: '/coach/reports',
+    SUPPORT: '/coach/support',
   },
   MANAGER: {
     HOME: '/manager',

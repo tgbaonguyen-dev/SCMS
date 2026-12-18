@@ -230,7 +230,7 @@ export function CoachProfileDialog({ userId, onClose }: { userId: number; onClos
                   className="size-14 shrink-0 rounded-full border border-white/[0.1] object-cover"
                 />
               )}
-              <p className="min-w-0 break-words font-display text-[18px] font-bold text-text-primary">{profile.fullName}</p>
+              <p className="min-w-0 break-words font-sans text-[18px] font-bold text-text-primary">{profile.fullName}</p>
             </div>
             {saved && (
               <InlineBanner variant="success" title="Đã cập nhật hồ sơ Huấn luyện viên"
@@ -258,7 +258,7 @@ export function CoachProfileDialog({ userId, onClose }: { userId: number; onClos
                         className={`inline-flex h-[40px] items-center justify-center whitespace-nowrap rounded-lg border border-white/[0.12] bg-[#121318] px-3.5 text-xs font-semibold uppercase tracking-[0.04em] text-text-primary transition-colors ${
                           saving || uploadingAvatar
                             ? 'cursor-not-allowed opacity-60'
-                            : 'cursor-pointer hover:border-[#ff7a00]'
+                            : 'cursor-pointer hover:border-brand-orange'
                         }`}
                       >
                         {uploadingAvatar ? 'Đang tải ảnh…' : 'Tải ảnh hồ sơ'}
@@ -289,7 +289,7 @@ export function CoachProfileDialog({ userId, onClose }: { userId: number; onClos
                   <div className="flex flex-col gap-2">
                     <label className={fieldLabel} htmlFor="coach-profile-bio">Giới thiệu ngắn</label>
                     <textarea id="coach-profile-bio" rows={3} value={draft.bio}
-                      className={`${fieldBox} text-text-primary focus:border-[#ff7a00] focus:outline-none`}
+                      className={`${fieldBox} text-text-primary focus:border-brand-orange focus:outline-none`}
                       aria-invalid={Boolean(errors.bio)}
                       aria-describedby={errors.bio ? 'coach-profile-bio-error' : undefined}
                       onChange={(event) => setDraft({ ...draft, bio: event.target.value })} />

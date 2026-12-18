@@ -8,6 +8,9 @@
   --color-bg-canvas: #080808;
   --color-bg-sidebar: #0a0a0a;
   --color-bg-surface: #121212;
+  --color-bg-card: #14161b;
+  --color-bg-table: #14161b;
+  --color-bg-table-head: #1d2128;
   --color-bg-toast: #1b1b1b;
   --color-bg-elevated: #1e1c1a;
 
@@ -30,7 +33,16 @@
   --color-status-info: #479efa;
   --color-status-success: #38d173;
 
+  --text-page-heading: 1.75rem;
+  --text-page-heading--line-height: 1.25;
+  --text-section-heading: 1.25rem;
+  --text-section-heading--line-height: 1.25;
+  --text-kpi: 1.875rem;
+  --text-kpi--line-height: 1.2;
+
   /* Font families (Figma Hyperfit Aesthetic) */
   --font-display: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  /* No monospace face: every code, id and number uses Be Vietnam Pro. */
+  --font-mono: var(--font-sans);
 }

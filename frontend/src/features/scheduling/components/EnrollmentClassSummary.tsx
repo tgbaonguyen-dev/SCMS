@@ -35,7 +35,7 @@ export function EnrollmentClassSummary({ option, rejection }: { option: Enrollme
           <StatusDot tone="success" label={`Còn ${option.seatsLeft}/${option.maxStudents} chỗ`} />
         )}
       </div>
-      <p className="font-display text-2xl font-bold text-text-primary">
+      <p className="font-sans text-2xl font-bold text-text-primary">
         {option.price === 0 ? 'Miễn phí' : formatVnd(option.price)}
       </p>
     </section>

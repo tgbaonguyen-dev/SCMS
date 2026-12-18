@@ -1,3 +1,4 @@
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
@@ -130,7 +131,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
               )}
             </div>
 
-            <h2 className="font-display text-[28px] font-bold leading-[1.18] tracking-[-0.02em] text-text-primary sm:text-[32px]">
+            <h2 className="font-sans text-[28px] font-bold leading-[1.18] tracking-[-0.02em] text-text-primary sm:text-[32px]">
               {membershipSummary.activePlanName ?? 'Chưa có gói hiệu lực'}
             </h2>
 
@@ -163,7 +164,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
       {/* Selling Membership Plans Catalog (UC15 Step 1) */}
       <section className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Chọn gói thành viên đang bán
           </h2>
           <p className="font-sans text-[13px] text-text-secondary">
@@ -211,7 +212,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
         className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="membership-history-heading" className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+          <h2 id="membership-history-heading" className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             {env.useMockApi ? 'Lịch sử gói & cộng bù ngày' : 'Lịch sử gói'}
           </h2>
         </div>
@@ -221,7 +222,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
           </p>
         )}
 
-        <PaginatedRows rows={membershipHistory}>
+        <PaginatedRows fixedPageSize={MANAGEMENT_PAGE_SIZE} rows={membershipHistory}>
           {(pageRows) => (
             <div className="overflow-x-auto rounded-lg border border-border-divider">
               <table aria-labelledby="membership-history-heading">
@@ -249,8 +250,7 @@ export function MyMembershipsPage({ onNavigate, onLoggedOut }: MyMembershipsPage
                           <span className="whitespace-nowrap font-medium">{formatVnd(item.amountVnd)}</span>
                         </td>
                         <td>
-                          <StatusDot tone={isPastEndDate ? 'muted' : status.tone} label={status.label} />
-                          {isPastEndDate && <span className="block text-xs text-text-muted">Đã quá ngày hết hạn</span>}
+                          <StatusDot tone={isPastEndDate ? 'muted' : status.tone} label={isPastEndDate ? 'Đã quá ngày hết hạn' : status.label} />
                         </td>
                       </tr>
                     )

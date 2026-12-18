@@ -1,3 +1,4 @@
+import { isoDateToVnDisplay, todayIsoVn } from '@/utils/date'
 import { useId, useMemo, useState, type AriaAttributes, type MouseEvent } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
@@ -66,17 +67,6 @@ function parseIsoDate(iso: string | undefined): { year: number; month: number; d
     return null
   }
   return { year, month, day }
-}
-
-function formatDisplayVn(iso: string | undefined): string {
-  const parsed = parseIsoDate(iso)
-  if (!parsed) return ''
-  return `${pad2(parsed.day)}/${pad2(parsed.month + 1)}/${parsed.year}`
-}
-
-function getTodayIso(): string {
-  const now = new Date()
-  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate())
 }
 
 interface CalendarCell {
@@ -170,7 +160,7 @@ export function DatePicker({
   const [open, setOpen] = useState(false)
   const [viewMode, setViewMode] = useState<'days' | 'years'>('days')
 
-  const todayIso = useMemo(() => getTodayIso(), [])
+  const todayIso = todayIsoVn()
   const parsedCurrent = useMemo(() => parseIsoDate(currentValue), [currentValue])
   const parsedToday = useMemo(() => parseIsoDate(todayIso)!, [todayIso])
 
@@ -242,13 +232,13 @@ export function DatePicker({
   }, [min, max, parsedToday.year])
 
   const todayDisabled = Boolean((min && todayIso < min) || (max && todayIso > max))
-  const displayValue = formatDisplayVn(currentValue)
+  const displayValue = parsedCurrent ? isoDateToVnDisplay(currentValue) : ''
   const text = draft ?? displayValue
   const typedIso = vnDisplayToIsoDate(text)
   const error = !text || disabled || readOnly ? ''
     : !typedIso ? 'Nhập ngày hợp lệ theo định dạng dd/mm/yyyy.'
-    : min && typedIso < min ? 'Chọn ngày từ ' + formatDisplayVn(min) + '.'
-    : max && typedIso > max ? 'Chọn ngày đến ' + formatDisplayVn(max) + '.'
+    : min && typedIso < min ? 'Chọn ngày từ ' + isoDateToVnDisplay(min) + '.'
+    : max && typedIso > max ? 'Chọn ngày đến ' + isoDateToVnDisplay(max) + '.'
     : ''
   const showError = Boolean(error && (!editing || text.length === 10))
 
@@ -256,7 +246,7 @@ export function DatePicker({
     <BasePopover.Root open={open} onOpenChange={handleOpenChange} modal={false}>
       <span
         className={cn(
-          'inline-flex min-h-10 min-w-0 items-center gap-1 rounded-[7px] border border-white/10 bg-[#111113] px-3 py-2 text-sm text-text-primary transition-colors hover:border-white/20 focus-within:border-brand-orange focus-within:ring-2 focus-within:ring-brand-orange/20',
+          'inline-flex min-h-10 min-w-0 items-center gap-1 rounded-lg border border-white/10 bg-[#111113] px-3 py-2 text-sm text-text-primary transition-colors hover:border-white/20 focus-within:border-brand-orange focus-within:ring-2 focus-within:ring-brand-orange/20',
           className,
           disabled && 'cursor-not-allowed opacity-50',
           (showError || ariaProps['aria-invalid'] === true) && 'border-status-danger',
@@ -283,7 +273,7 @@ export function DatePicker({
           onBlur={() => setEditing(false)}
           onChange={(event) => {
             const raw = event.currentTarget.value
-            const next = parseIsoDate(raw) ? formatDisplayVn(raw) : maskVnDateInput(raw)
+            const next = parseIsoDate(raw) ? isoDateToVnDisplay(raw) : maskVnDateInput(raw)
             const iso = vnDisplayToIsoDate(next)
             if (!next) emitChange('')
             else if (iso && (!min || iso >= min) && (!max || iso <= max)) emitChange(iso)
@@ -353,7 +343,7 @@ export function DatePicker({
                 aria-label="Tháng trước"
                 onClick={() => stepMonth(-1)}
                 disabled={viewMode === 'years'}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/[0.08] bg-white/[0.03] text-text-secondary transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-text-primary disabled:pointer-events-none disabled:opacity-30"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-text-secondary transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-text-primary disabled:pointer-events-none disabled:opacity-30"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
@@ -361,7 +351,7 @@ export function DatePicker({
               <button
                 type="button"
                 onClick={() => setViewMode((m) => (m === 'days' ? 'years' : 'days'))}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[13px] font-semibold text-text-primary transition-colors hover:bg-white/[0.08]"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-text-primary transition-colors hover:bg-white/[0.08]"
               >
                 <span>
                   {MONTHS_VI[viewMonth]}, {viewYear}
@@ -380,7 +370,7 @@ export function DatePicker({
                 aria-label="Tháng sau"
                 onClick={() => stepMonth(1)}
                 disabled={viewMode === 'years'}
-                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-[7px] border border-white/[0.08] bg-white/[0.03] text-text-secondary transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-text-primary disabled:pointer-events-none disabled:opacity-30"
+                className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-text-secondary transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-text-primary disabled:pointer-events-none disabled:opacity-30"
               >
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>

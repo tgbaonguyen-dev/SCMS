@@ -77,7 +77,7 @@ export function OtpVerificationStep({
         <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
           Bước 2 / {totalSteps}{isLocked ? ' · Lỗi OTP' : ''}
         </p>
-        <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
+        <h1 className="font-sans text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
           {isLocked ? 'XÁC MINH MÃ OTP' : 'NHẬP MÃ XÁC MINH OTP'}
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">

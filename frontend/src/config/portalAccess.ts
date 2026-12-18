@@ -58,6 +58,7 @@ export const internalRoutes: readonly InternalRoute[] = [
     permission: 'ai.recommend', label: 'Gợi Ý Bài Tập AI', group: 'Huấn Luyện' },
   { path: ROUTES.COACH.REPORTS, role: USER_ROLE.Coach, permission: 'report.class',
     label: 'Báo Cáo Lớp', group: 'Huấn Luyện' },
+  { path: ROUTES.COACH.SUPPORT, role: USER_ROLE.Coach, label: 'Phiếu Đã Gửi', group: 'Huấn Luyện' },
   { path: ROUTES.RECEPTION.HOME, role: USER_ROLE.Receptionist, permission: 'member.view', label: 'Quầy Lễ Tân', group: 'Vận Hành' },
   { path: ROUTES.RECEPTION.COUNTER, role: USER_ROLE.Receptionist, directAccess: [USER_ROLE.Manager],
     permission: ['member.view', 'member.register'], label: 'Đăng Ký Học Viên Mới', group: 'Vận Hành' },

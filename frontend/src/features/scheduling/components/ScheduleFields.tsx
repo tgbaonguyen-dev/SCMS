@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Popover as BasePopover } from '@base-ui/react/popover'
 import { Clock } from 'lucide-react'
 import { DatePicker } from '@/components/ui/DatePicker'
+import { TimeField } from '@/components/ui/TimeField'
 import { CatalogField } from '@/features/catalog/components/CatalogControls'
-import { formatDateVn, maskTimeInput, vnDisplayToIsoDate } from '@/utils/date'
+import { formatDateVn, vnDisplayToIsoDate } from '@/utils/date'
 
 interface MaskedFieldProps {
   label: string
@@ -52,15 +53,13 @@ export function TimeTextField({ label, value, onChange, error, required, disable
       {(field) => (
         <BasePopover.Root open={open} onOpenChange={(next) => !disabled && setOpen(next)}>
           <div className="relative flex items-center">
-            <input
+            <TimeField
               {...field}
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="HH:mm"
               value={value}
+              required={required}
               disabled={disabled}
-              className={`${field.className} pr-9 tabular-nums`}
-              onChange={(event) => onChange(maskTimeInput(event.target.value))}
+              className={`${field.className} pr-9`}
+              onValueChange={onChange}
             />
             <BasePopover.Trigger
               type="button"
@@ -85,9 +84,9 @@ export function TimeTextField({ label, value, onChange, error, required, disable
                           onChange(slot)
                           setOpen(false)
                         }}
-                        className={`cursor-pointer rounded-md px-2 py-1.5 text-center font-mono text-xs tabular-nums transition-colors ${
+                        className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-xs tabular-nums transition-colors ${
                           active
-                            ? 'bg-brand-orange font-semibold text-[#09090b]'
+                            ? 'bg-brand-orange font-semibold text-text-inverse'
                             : 'text-text-secondary hover:bg-white/[0.06] hover:text-text-primary'
                         }`}
                       >

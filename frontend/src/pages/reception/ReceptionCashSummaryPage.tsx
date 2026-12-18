@@ -128,7 +128,7 @@ export function ReceptionCashSummaryPage({
           <>
             <KpiGridSkeleton count={3} />
             <section className="flex flex-col gap-[14px]">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Chi tiết giao dịch tiền mặt trong ngày
               </h2>
               <TableCardSkeleton columns={5} rows={4} label="Đang tải dữ liệu chốt quỹ..." />
@@ -147,7 +147,7 @@ export function ReceptionCashSummaryPage({
                 <p className="font-sans text-[12px] font-medium text-text-muted">
                   Nhân viên thu
                 </p>
-                <p className="mt-2 font-display text-[22px] font-bold tracking-[-0.01em] text-text-primary">
+                <p className="mt-2 font-sans text-[22px] font-bold tracking-[-0.01em] text-text-primary">
                   {summary?.collectorName || session?.user.fullName || 'Lễ tân'}
                 </p>
                 <p className="mt-1 whitespace-nowrap font-sans text-[12px] tabular-nums text-text-secondary">
@@ -159,7 +159,7 @@ export function ReceptionCashSummaryPage({
                 <p className="font-sans text-[12px] font-medium text-text-muted">
                   Số giao dịch tiền mặt
                 </p>
-                <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-text-primary">
+                <p className="mt-2 whitespace-nowrap font-sans text-[30px] font-bold tabular-nums leading-none text-text-primary">
                   {summary ? <AnimatedNumber value={summary.transactionCount} /> : '—'}
                 </p>
               </div>
@@ -168,7 +168,7 @@ export function ReceptionCashSummaryPage({
                 <p className="font-sans text-[12px] font-medium text-brand-orange">
                   Tổng tiền mặt phải bàn giao
                 </p>
-                <p className="mt-2 whitespace-nowrap font-display text-[30px] font-bold tabular-nums leading-none text-emerald-400">
+                <p className="mt-2 whitespace-nowrap font-sans text-[30px] font-bold tabular-nums leading-none text-emerald-400">
                   {summary ? <AnimatedVnd value={summary.totalCashVnd} /> : '—'}
                 </p>
               </div>
@@ -176,7 +176,7 @@ export function ReceptionCashSummaryPage({
 
             {/* Transactions Table */}
             <section className="flex flex-col gap-[14px]">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Chi tiết giao dịch tiền mặt trong ngày
               </h2>
 

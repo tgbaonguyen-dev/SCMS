@@ -1,6 +1,8 @@
+import { managementRow } from '@/components/management/managementPresentation'
+import { ManagementTable, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ListFilter, MapPin, UserRound } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -68,7 +70,6 @@ export interface SessionTrainingWorkspacePageProps {
   onLoggedOut: (reason: LogoutReason) => void
 }
 
-type SessionStepTab = 'attendance' | 'results' | 'messages'
 type PickerViewMode = 'calendar' | 'quick'
 type AttendanceStatusValue = 'PRESENT' | 'LATE' | 'ABSENT'
 
@@ -182,7 +183,6 @@ export function SessionTrainingWorkspacePage({
   const [classes, setClasses] = useState<StaffClassDetailDto[]>([])
   const [selectedClassId, setSelectedClassId] = useState<string>(initialClassId ?? '')
   const [selectedSessionId, setSelectedSessionId] = useState<string>('')
-  const [activeStep, setActiveStep] = useState<SessionStepTab>('attendance')
 
   // Default to class-first quick picker so /coach/sessions doesn't duplicate the weekly calendar on /coach/schedule.
   const todayIso = useMemo(() => todayIsoVn(), [])
@@ -711,70 +711,22 @@ export function SessionTrainingWorkspacePage({
       ? `${selectedClass.name} · Buổi #${selectedSessionInfo.seqNo}`
       : 'Chi tiết buổi học'
 
-  const stepTabsNode: ReactNode = (
-    <div
-      className="inline-flex flex-wrap items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#0b0d12] p-1"
-      role="tablist"
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeStep === 'attendance'}
-        onClick={() => setActiveStep('attendance')}
-        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-          activeStep === 'attendance'
-            ? 'bg-[#ff7a00] text-[#090a0f]'
-            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
-        }`}
-      >
-        1. Điểm danh ({markedRows.length}/{attendanceRows.length})
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeStep === 'results'}
-        data-testid="attendance-results-tab" disabled={dirtyAttendance}
-              onClick={() => setActiveStep('results')}
-        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-          activeStep === 'results'
-            ? 'bg-[#ff7a00] text-[#090a0f]'
-            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
-        }`}
-      >
-        2. Kết quả buổi ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeStep === 'messages'}
-        onClick={() => setActiveStep('messages')}
-        className={`cursor-pointer whitespace-nowrap rounded-[4px] px-3.5 py-2 font-sans text-[12px] font-semibold tabular-nums transition-colors ${
-          activeStep === 'messages'
-            ? 'bg-[#ff7a00] text-[#090a0f]'
-            : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary'
-        }`}
-      >
-        3. Tin &amp; BTVN ({messages.length})
-      </button>
-    </div>
-  )
-
   const stepPanelsNode: ReactNode = (
     <>
 
       {/* STEP 1: ATTENDANCE (C03) */}
-      {activeStep === 'attendance' && (
+      {(
         <motion.section
           key="attendance"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
-                Điểm danh buổi học
+              <h2 className="text-section-heading font-semibold text-text-primary">
+                Điểm danh buổi học ({markedRows.length}/{attendanceRows.length})
               </h2>
               <p
                 className={`mt-0.5 font-sans text-[12px] ${lockMessage ? 'text-status-warning' : 'text-text-muted'}`}
@@ -787,14 +739,6 @@ export function SessionTrainingWorkspacePage({
                     : 'Đang trong thời gian điểm danh hợp lệ.')}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={dirtyAttendance}
-              onClick={() => { setActiveStep('results') }}
-            >
-              {dirtyAttendance ? 'Chưa thể ghi kết quả · Điểm danh chưa lưu' : 'Tiếp sang Bước 2: Ghi kết quả →'}
-            </Button>
           </div>
 
           {isLoading || (selectedSessionId !== '' && !datasetReady && !loadFailed) ? (
@@ -832,84 +776,77 @@ export function SessionTrainingWorkspacePage({
                 )}
               </div>
               <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0b0d12]/90">
-                <PaginatedRows key={selectedSessionId} rows={attendanceRows}>
+                <PaginatedRows key={selectedSessionId} rows={attendanceRows}
+                  searchText={(row) => `${row.memberName} ${row.memberCode}`} searchLabel="Tìm học viên điểm danh"
+                  sorts={[
+                    { key: 'name', label: 'Học viên A → Z', compare: (a, b) => a.memberName.localeCompare(b.memberName, 'vi') },
+                    { key: 'code', label: 'Mã học viên', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
+                  ]}>
                   {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.07] bg-[#121318]/90 text-[12px] font-medium text-text-secondary">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái điểm danh</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Hồ sơ</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.06]">
-                          {pageRows.map((row) => (
-                            <tr key={row.memberId} className="transition-colors hover:bg-white/[0.025]">
-                              <td className="px-4 py-3">
-                                <p className="whitespace-nowrap font-medium text-text-primary">{row.memberName}</p>
-                                <p className="whitespace-nowrap font-mono text-[11px] text-text-muted">{row.memberCode}</p>
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-2">
-                                  {canSaveAttendance ? (
-                                    <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
-                                      {(
-                                        [
-                                          { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
-                                          { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
-                                          { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
-                                        ] as const
-                                      ).map((opt) => (
-                                        <button
-                                          key={opt.id}
-                                          type="button"
-                                          aria-pressed={row.status === opt.id}
-                                          onClick={() => {
-                                            setDirtyAttendance(true)
-                                            setAttendanceRows((prev) =>
-                                              prev.map((r) => (r.memberId === row.memberId ? { ...r, status: opt.id } : r)),
-                                            )
-                                          }}
-                                          className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
-                                            row.status === opt.id
-                                              ? opt.activeCls
-                                              : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
-                                          }`}
-                                        >
-                                          {opt.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <span>{row.status ? { PRESENT: 'Có mặt', LATE: 'Đi trễ', ABSENT: 'Vắng' }[row.status] : 'Chưa điểm danh'}</span>
-                                  )}
-                                  {row.status === null && (
-                                    <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
-                                      Chưa điểm danh
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right">
-                                <Button
+                    <ManagementTable label="Điểm danh học viên" headers={['Học viên', 'Mã HV', 'Trạng thái điểm danh', { label: 'Thao tác', align: 'right' }]}>
+                    {pageRows.map((row) => (
+                      <tr key={row.memberId} className={managementRow}>
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">{row.memberName}</td>
+                        <td className="whitespace-nowrap px-4 py-3 tabular-nums">{row.memberCode}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            {canSaveAttendance ? (
+                            <div className="inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-lg border border-white/[0.07] bg-[#121318] p-1">
+                              {(
+                                [
+                                  { id: 'PRESENT', label: 'Có mặt', activeCls: 'bg-emerald-600 text-white border-emerald-500' },
+                                  { id: 'LATE', label: 'Đi trễ', activeCls: 'bg-amber-600 text-white border-amber-500' },
+                                  { id: 'ABSENT', label: 'Vắng', activeCls: 'bg-rose-600 text-white border-rose-500' },
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
                                   type="button"
-                                  variant="secondary"
-                                  onClick={() =>
-                                    onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
-                                      classId: selectedClassId,
-                                      memberId: String(row.memberId),
-                                    })
-                                  }
+                                  aria-pressed={row.status === opt.id}
+                                  onClick={() => {
+                                    setDirtyAttendance(true)
+                                    setAttendanceRows((prev) =>
+                                      prev.map((r) => (r.memberId === row.memberId ? { ...r, status: opt.id } : r)),
+                                    )
+                                  }}
+                                  className={`min-h-[32px] cursor-pointer whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                                    row.status === opt.id
+                                      ? opt.activeCls
+                                      : 'border-transparent bg-transparent text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
+                                  }`}
                                 >
-                                  Hồ sơ HV
-                                </Button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                            ) : (
+                              <span>{row.status ? { PRESENT: 'Có mặt', LATE: 'Đi trễ', ABSENT: 'Vắng' }[row.status] : 'Chưa điểm danh'}</span>
+                            )}
+                            {row.status === null && canSaveAttendance && (
+                              <span className="whitespace-nowrap font-sans text-[12px] text-text-muted">
+                                Chưa điểm danh
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                            <TableActionGroup>
+                              <TableIconAction
+                                label={`Hồ sơ học viên ${row.memberName}`}
+                                icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+                                onClick={() =>
+                                  onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
+                                    classId: selectedClassId,
+                                    memberId: String(row.memberId),
+                                  })
+                                }
+                              />
+                            </TableActionGroup>
+                          </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
               </div>
@@ -919,7 +856,7 @@ export function SessionTrainingWorkspacePage({
           {!attendanceEditable && isManager && (
             <label className="flex flex-col gap-1.5">
               <span className="font-sans text-[12px] font-semibold text-amber-400">
-                Lý do Quản lý sửa sau hạn chốt (bắt buộc) *
+                Lý do Quản lý sửa sau hạn chốt (bắt buộc) <span className="text-brand-orange">*</span>
               </span>
               <input
                 type="text"
@@ -976,18 +913,18 @@ export function SessionTrainingWorkspacePage({
       )}
 
       {/* STEP 2: SESSION RESULTS (C03 — Completion 1-5 + Dynamic Metrics) */}
-      {activeStep === 'results' && (
+      {(
         <motion.section
           key="results"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
-                Ghi kết quả từng học viên
+              <h2 className="text-section-heading font-semibold text-text-primary">
+                Ghi kết quả từng học viên ({resultRows.filter((r) => r.completionLevel !== null).length}/{resultRows.length})
               </h2>
               <p className="mt-0.5 font-sans text-[12px] text-text-muted">
                 Chấm mức hoàn thành (1–5) và nhập chỉ số buổi tập cho học viên có mặt hoặc đi trễ.
@@ -1012,14 +949,19 @@ export function SessionTrainingWorkspacePage({
             )}
           </div>
 
-          {selectedSessionId !== '' && !datasetReady ? (
+          {dirtyAttendance ? (
+            <p role="status" data-testid="session-results-after-attendance"
+              className="py-5 text-center font-sans text-[14px] text-text-muted">
+              Điểm danh chưa lưu. Hãy lưu điểm danh ở phần trên để ghi kết quả buổi học.
+            </p>
+          ) : selectedSessionId !== '' && !datasetReady ? (
             loadFailed ? (
               <p
                 role="status"
                 className="py-5 text-center font-sans text-[14px] text-text-muted"
                 data-testid="session-results-unavailable"
               >
-                Không tải được dữ liệu buổi học này nên chưa thể ghi kết quả. Quay lại Bước 1 để thử tải lại.
+                Không tải được dữ liệu buổi học này nên chưa thể ghi kết quả. Hãy chọn lại buổi học để thử tải lại.
               </p>
             ) : (
               <div data-testid="session-results-unavailable">
@@ -1028,10 +970,15 @@ export function SessionTrainingWorkspacePage({
             )
           ) : resultRows.length === 0 ? (
             <p className="py-5 text-center font-sans text-[14px] text-text-muted">
-              Chưa có học viên có mặt hoặc đi trễ trong buổi này. Hãy lưu điểm danh ở Bước 1 trước.
+              Chưa có học viên có mặt hoặc đi trễ trong buổi này. Hãy lưu điểm danh ở phần trên trước.
             </p>
           ) : (
-            <PaginatedRows key={selectedSessionId} rows={resultRows}>
+            <PaginatedRows key={selectedSessionId} rows={resultRows}
+              searchText={(row) => row.memberName} searchLabel="Tìm học viên ghi kết quả"
+              sorts={[
+                { key: 'name', label: 'Học viên A → Z', compare: (a, b) => a.memberName.localeCompare(b.memberName, 'vi') },
+                { key: 'ungraded', label: 'Chưa chấm trước', compare: (a, b) => Number(a.completionLevel !== null) - Number(b.completionLevel !== null) },
+              ]}>
               {(pageRows) => (
                 <div className="flex flex-col gap-3.5">
                   {pageRows.map((row) => (
@@ -1044,18 +991,16 @@ export function SessionTrainingWorkspacePage({
                           <strong className="font-sans text-[15px] text-text-primary">
                             {row.memberName}
                           </strong>
-                          <Button
-                            type="button"
-                            variant="secondary"
+                          <TableIconAction
+                            label={`Hồ sơ học viên ${row.memberName}`}
+                            icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
                             onClick={() =>
                               onNavigate(ROUTES.COACH.MEMBER_PROFILE, {
                                 classId: selectedClassId,
                                 memberId: String(row.memberId),
                               })
                             }
-                          >
-                            Mở C06
-                          </Button>
+                          />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1079,9 +1024,9 @@ export function SessionTrainingWorkspacePage({
                                   ),
                                 )
                               }
-                              className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-mono text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
+                              className={`h-[32px] w-[32px] shrink-0 cursor-pointer rounded-md border font-sans text-[13px] font-bold tabular-nums transition-colors disabled:opacity-50 ${
                                 row.completionLevel === lvl
-                                  ? 'border-[#ff7a00] bg-[#ff7a00] text-[#090a0f]'
+                                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
                                   : 'border-white/[0.09] bg-[#0b0d12] text-text-secondary hover:border-white/[0.18] hover:text-text-primary'
                               }`}
                             >
@@ -1103,13 +1048,13 @@ export function SessionTrainingWorkspacePage({
                             prev.map((r) => (r.memberId === row.memberId ? { ...r, notes: val } : r)),
                           )
                         }}
-                        className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none disabled:opacity-50"
+                        className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none disabled:opacity-50"
                       />
 
                       {/* Dynamic metrics */}
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
-                          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.04em] text-text-muted">
+                          <span className="font-sans text-xs font-semibold uppercase tracking-[0.04em] text-text-muted">
                             Chỉ số buổi tập ({row.metrics.length})
                           </span>
                           {canSaveResults && <button
@@ -1127,7 +1072,7 @@ export function SessionTrainingWorkspacePage({
                                 ),
                               )
                             }
-                            className="cursor-pointer font-sans text-[12px] font-semibold text-[#ff7a00] hover:underline disabled:opacity-50"
+                            className="cursor-pointer font-sans text-[12px] font-semibold text-brand-orange hover:underline disabled:opacity-50"
                           >
                             + Thêm chỉ số
                           </button>}
@@ -1157,7 +1102,7 @@ export function SessionTrainingWorkspacePage({
                                   ),
                                 )
                               }}
-                              className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                              className="col-span-5 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-brand-orange focus:outline-none"
                             />
                             <input
                               type="text"
@@ -1181,7 +1126,7 @@ export function SessionTrainingWorkspacePage({
                                   ),
                                 )
                               }}
-                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-mono text-[12px] tabular-nums text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] tabular-nums text-text-primary focus:border-brand-orange focus:outline-none"
                             />
                             <input
                               type="text"
@@ -1205,7 +1150,7 @@ export function SessionTrainingWorkspacePage({
                                   ),
                                 )
                               }}
-                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                              className="col-span-3 h-[34px] rounded-md border border-white/[0.09] bg-[#0b0d12] px-2.5 font-sans text-[12px] text-text-primary focus:border-brand-orange focus:outline-none"
                             />
                             {canSaveResults && <button
                               type="button"
@@ -1262,7 +1207,7 @@ export function SessionTrainingWorkspacePage({
           {!resultsEditable && isManager && (
             <label className="flex flex-col gap-1.5">
               <span className="font-sans text-[12px] font-semibold text-amber-400">
-                Lý do Quản lý sửa kết quả sau hạn chốt (bắt buộc) *
+                Lý do Quản lý sửa kết quả sau hạn chốt (bắt buộc) <span className="text-brand-orange">*</span>
               </span>
               <input
                 type="text"
@@ -1274,9 +1219,7 @@ export function SessionTrainingWorkspacePage({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-white/[0.07] pt-3.5">
-            <Button type="button" variant="secondary" onClick={() => setActiveStep('messages')}>
-              Tiếp sang Bước 3: Tin &amp; BTVN →
-            </Button>
+            <span aria-hidden="true" />
             <Button
               type="button"
               variant="primary"
@@ -1294,17 +1237,17 @@ export function SessionTrainingWorkspacePage({
       )}
 
       {/* STEP 3: MESSAGES & HOMEWORK (C07) */}
-      {activeStep === 'messages' && (
+      {(
         <motion.section
           key="messages"
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+          className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-1">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="text-section-heading font-semibold text-text-primary">
                 Tin nhắn &amp; Bài tập về nhà của lớp
               </h2>
               {!canSendMessage && (
@@ -1339,9 +1282,9 @@ export function SessionTrainingWorkspacePage({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span
-                        className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-sans text-[11px] font-semibold uppercase ${
+                        className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-sans text-xs font-semibold uppercase ${
                           msg.isHomework
-                            ? 'bg-[#ff7a00]/15 text-[#ff7a00]'
+                            ? 'bg-brand-orange/15 text-brand-orange'
                             : 'bg-sky-500/15 text-sky-300'
                         }`}
                       >
@@ -1351,14 +1294,14 @@ export function SessionTrainingWorkspacePage({
                         {msg.title}
                       </strong>
                     </div>
-                    <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-text-muted">
+                    <span className="whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                       {formatDateTimeVn(msg.sentAt)}
                     </span>
                   </div>
                   <p className="whitespace-pre-wrap font-sans text-[13px] text-text-secondary">
                     {msg.content}
                   </p>
-                  <p className="font-sans text-[11px] text-text-muted">
+                  <p className="font-sans text-xs text-text-muted">
                     {msg.isClassWide ? 'Gửi cả lớp' : 'Gửi riêng ' + msg.recipientNames.join(', ')}
                     {' · Đã đọc '}{msg.readCount}/{msg.totalRecipients}
                     {msg.dueDate ? ` · Hạn hoàn thành: ${formatDateVn(msg.dueDate)}` : ''}
@@ -1378,7 +1321,7 @@ export function SessionTrainingWorkspacePage({
       {/* View Toggle & Weekly Calendar Picker */}
       <section
         aria-label="Chọn buổi học theo lịch tuần"
-        className="flex flex-col gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+        className="flex flex-col gap-3 rounded-[8px] border border-border-default bg-bg-card p-4 backdrop-blur-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div
@@ -1392,7 +1335,7 @@ export function SessionTrainingWorkspacePage({
               onClick={() => setPickerView('calendar')}
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                 pickerView === 'calendar'
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  ? 'bg-brand-orange text-text-inverse'
                   : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
               }`}
             >
@@ -1408,7 +1351,7 @@ export function SessionTrainingWorkspacePage({
               }}
               className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                 pickerView === 'quick'
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
+                  ? 'bg-brand-orange text-text-inverse'
                   : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary'
               }`}
             >
@@ -1445,7 +1388,7 @@ export function SessionTrainingWorkspacePage({
                 </button>
               </div>
 
-              <span className="whitespace-nowrap font-display text-[14px] font-bold tabular-nums text-text-primary">
+              <span className="whitespace-nowrap font-sans text-[14px] font-bold tabular-nums text-text-primary">
                 {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
               </span>
 
@@ -1454,7 +1397,7 @@ export function SessionTrainingWorkspacePage({
                   aria-label="Lọc lớp trên lịch tuần"
                   value={calendarClassFilter}
                   onChange={(e) => setCalendarClassFilter(e.target.value)}
-                  className="h-[34px] max-w-[220px] rounded-[6px] border border-white/[0.09] bg-[#090a0f] px-2.5 font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                  className="h-[34px] max-w-[220px] rounded-[6px] border border-white/[0.09] bg-[#090a0f] px-2.5 font-sans text-[12px] text-text-primary focus:border-brand-orange focus:outline-none"
                 >
                   <option value="">Tất cả lớp ({classes.length})</option>
                   {classes.map((cls) => (
@@ -1497,7 +1440,7 @@ export function SessionTrainingWorkspacePage({
                       <button
                         type="button"
                         onClick={() => setWeekStart(startOfWeekIso(selectedSessionWeekIso))}
-                        className="cursor-pointer font-semibold text-[#ff7a00] hover:underline"
+                        className="cursor-pointer font-semibold text-brand-orange hover:underline"
                       >
                         Về tuần của buổi đang chọn
                       </button>
@@ -1513,22 +1456,22 @@ export function SessionTrainingWorkspacePage({
       {/* Inline Selected-Session Header Bar + Quick Selectors + 3-Step Tabs (Quick mode) */}
       {showInlineWorkspace && (
         <div id="session-workspace-anchor" className="scroll-mt-4">
-          <section className="flex flex-col gap-3.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
+          <section className="flex flex-col gap-3.5 rounded-[8px] border border-border-default bg-bg-card p-4 backdrop-blur-md">
             {selectedClass && selectedSessionInfo && (
               <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-white/[0.07] pb-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full bg-[#ff7a00]"
+                    className="size-2 shrink-0 rounded-full bg-brand-orange"
                   />
-                  <strong className="font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">
+                  <strong className="font-sans text-[15px] font-bold tracking-[-0.01em] text-text-primary">
                     {selectedClass.name}
                   </strong>
-                  <span className="rounded-[4px] border border-white/[0.09] bg-[#121318] px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-text-primary">
+                  <span className="rounded-[4px] border border-white/[0.09] bg-[#121318] px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-text-primary">
                     Buổi #{selectedSessionInfo.seqNo}
                   </span>
                   {(selectedSessionInfo.status ?? '').toUpperCase() === 'CANCELLED' && (
-                    <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-rose-300">
+                    <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-xs font-semibold text-rose-300">
                       Đã hủy
                     </span>
                   )}
@@ -1553,7 +1496,7 @@ export function SessionTrainingWorkspacePage({
                   <Select
                     value={selectedClassId}
                     onChange={(e) => handleClassSelect(e.target.value)}
-                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none sm:w-auto sm:min-w-[240px]"
+                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none sm:w-auto sm:min-w-[240px]"
                   >
                     {classes.length === 0 ? (
                       <option value="">Chưa có lớp học</option>
@@ -1572,7 +1515,7 @@ export function SessionTrainingWorkspacePage({
                   <Select
                     value={selectedSessionId}
                     onChange={(e) => handleSessionDropdownChange(e.target.value)}
-                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none sm:w-auto sm:min-w-[260px]"
+                    className="h-[38px] w-full min-w-0 max-w-full rounded-[6px] border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none sm:w-auto sm:min-w-[260px]"
                   >
                     {selectedClassSessions.length === 0 ? (
                       <option value="">Chưa có buổi học</option>
@@ -1591,8 +1534,6 @@ export function SessionTrainingWorkspacePage({
                 </label>
               </div>
 
-              {/* Seamless 3-Step Workflow Switcher */}
-              {stepTabsNode}
             </div>
           </section>
         </div>
@@ -1608,14 +1549,14 @@ export function SessionTrainingWorkspacePage({
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22 }}
-          className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md"
+          className="rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md"
         >
           {isCoachRatingAuthorized(reviewSummary) ? (
             <div className="grid grid-cols-1 divide-y divide-white/[0.07] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
               <div className="flex flex-col gap-0.5 px-4 py-3">
                 <span className="font-sans text-[12px] text-text-muted">Điểm lớp (ẩn danh)</span>
                 <strong
-                  className="font-display text-[20px] font-bold tabular-nums text-text-primary"
+                  className="font-sans text-[20px] font-bold tabular-nums text-text-primary"
                   data-testid="c03-class-rating"
                 >
                   {reviewSummary.avgClassRating != null
@@ -1626,7 +1567,7 @@ export function SessionTrainingWorkspacePage({
               <div className="flex flex-col gap-0.5 px-4 py-3">
                 <span className="font-sans text-[12px] text-text-muted">Điểm HLV</span>
                 <strong
-                  className="font-display text-[20px] font-bold tabular-nums text-[#ff7a00]"
+                  className="font-sans text-[20px] font-bold tabular-nums text-brand-orange"
                   data-testid="c03-coach-rating"
                 >
                   {reviewSummary.avgCoachRating != null
@@ -1636,7 +1577,7 @@ export function SessionTrainingWorkspacePage({
               </div>
               <div className="flex flex-col gap-0.5 px-4 py-3">
                 <span className="font-sans text-[12px] text-text-muted">Lượt đánh giá</span>
-                <strong className="font-display text-[20px] font-bold tabular-nums text-text-primary">
+                <strong className="font-sans text-[20px] font-bold tabular-nums text-text-primary">
                   {reviewSummary.reviewCount}
                 </strong>
               </div>
@@ -1662,7 +1603,7 @@ export function SessionTrainingWorkspacePage({
         >
           <div className="flex flex-col gap-4">
             {selectedSessionInfo && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-3.5 py-2.5 font-sans text-[12px] text-text-secondary">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[8px] border border-border-default bg-bg-card px-3.5 py-2.5 font-sans text-[12px] text-text-secondary">
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <Clock className="size-3.5 text-text-muted" aria-hidden="true" />
                   {formatDateVn(selectedSessionInfo.startsAt)} · {formatTimeVn(selectedSessionInfo.startsAt)}–{formatTimeVn(selectedSessionInfo.endsAt)}
@@ -1672,7 +1613,7 @@ export function SessionTrainingWorkspacePage({
                   {selectedSessionInfo.roomName || 'Chưa xếp phòng'}
                 </span>
                 {(selectedSessionInfo.status ?? '').toUpperCase() === 'CANCELLED' && (
-                  <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-[11px] font-semibold text-rose-300">
+                  <span className="rounded-[4px] bg-rose-500/15 px-2 py-0.5 font-sans text-xs font-semibold text-rose-300">
                     Đã hủy
                   </span>
                 )}
@@ -1681,7 +1622,6 @@ export function SessionTrainingWorkspacePage({
             {errorMsg && (
               <InlineBanner variant="error" title="Thông báo lỗi" description={errorMsg} />
             )}
-            {stepTabsNode}
             {stepPanelsNode}
           </div>
         </ManagementDialog>
@@ -1709,13 +1649,6 @@ export function SessionTrainingWorkspacePage({
         onLoggedOut={onLoggedOut}
         headerAction={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onNavigate('/coach/schedule')}
-            >
-              ← Lịch dạy
-            </Button>
             {canSendMessage && selectedClass && (
               <Button
                 type="button"
@@ -1736,7 +1669,7 @@ export function SessionTrainingWorkspacePage({
   return (
     <>
       <div className="mb-5 flex flex-col gap-1.5 border-b border-white/[0.08] pb-4">
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+        <h1 className="font-sans text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
           Điểm Danh &amp; Kết Quả
         </h1>
       </div>

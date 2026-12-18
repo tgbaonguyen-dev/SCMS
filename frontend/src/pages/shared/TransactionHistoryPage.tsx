@@ -1,4 +1,5 @@
-import { PortalSearchField, filterPanel, filterRow } from '@/components/ui/PortalFilters'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { ToolbarField } from '@/components/management/ToolbarControls'
 import { useToast } from '@/hooks/useToast'
 import { useCallback, useState, type FormEvent } from 'react'
 import { Check, Copy, Eye } from 'lucide-react'
@@ -12,7 +13,6 @@ import {
   TableIconAction,
 } from '@/components/management/ManagementTable'
 import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
-import { Button } from '@/components/ui/Button'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -25,8 +25,6 @@ import { formatDateTimeVn, formatDateVn } from '@/utils/date'
 import { getEnumMeta, PAYMENT_METHOD_META, TRANSACTION_STATUS_META } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
-
-const columns = ['Mã đơn', 'Mã giao dịch', 'Phương thức', 'Số tiền']
 
 type TransactionSortKey =
   | 'date_desc'
@@ -131,7 +129,7 @@ function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryIte
             </span>
           </div>
 
-          <p className="mt-4 font-display text-[32px] font-bold leading-none tabular-nums text-text-primary">
+          <p className="mt-4 font-sans text-[32px] font-bold leading-none tabular-nums text-text-primary">
             {formatVnd(item.amount)}
           </p>
           <p className="mt-2 font-sans text-[13px] text-text-secondary">{methodMeta.label}</p>
@@ -162,7 +160,7 @@ function HistoryDetail({ item, manager, onClose }: { item: TransactionHistoryIte
           </div>
           {item.qrCreatedAt && (
             <div className="rounded-[6px] border border-white/[0.07] bg-[#0e1017] px-3.5 py-2.5">
-              <dt className="text-[11px] text-text-muted">Cấp mã QR</dt>
+              <dt className="text-xs text-text-muted">Cấp mã QR</dt>
               <dd className="mt-0.5 font-medium tabular-nums text-text-primary">
                 {formatDateTimeVn(item.qrCreatedAt)}
               </dd>
@@ -213,7 +211,7 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
   const manager = portal === 'manager'
   const Layout = manager ? ManagerPortalLayout : MemberPortalLayout
   const headers = manager
-    ? [...columns, 'Tạo mã QR', 'Thanh toán lúc', 'Trạng thái', 'Học viên', 'Thao tác']
+    ? ['Mã đơn', 'Học viên', 'Phương thức', 'Số tiền', 'Thanh toán', 'Trạng thái', 'Thao tác']
     : ['Mã đơn', 'Phương thức', 'Số tiền', 'Ngày thanh toán', 'Trạng thái', 'Thao tác']
 
   function applyFilters(event: FormEvent) {
@@ -240,6 +238,10 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
     }))
   }
 
+  const rangeInvalid = Boolean(draft.fromDate && draft.toDate && draft.fromDate > draft.toDate)
+  const isFiltered = sortKey !== 'date_desc' || Object.values(draft).some(Boolean) ||
+    Object.entries(filters).some(([key, value]) => value && key !== 'sortBy' && key !== 'sortDir')
+
   function clearFilters() {
     setDraft({})
     setSortKey('date_desc')
@@ -251,53 +253,56 @@ export function TransactionHistoryPage({ portal, onNavigate, onLoggedOut }: Tran
     <Layout activeNav="transactions" title={manager ? 'Lịch Sử Giao Dịch & Hoàn Tiền' : 'Lịch Sử Giao Dịch'}
       subtitle={manager ? 'Giao dịch VietQR và tiền mặt của toàn trung tâm.' : 'Giao dịch VietQR và tiền mặt của bạn.'}
       onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
-      <form className={`${filterPanel} mb-4`} onSubmit={applyFilters}>
-        <div className={filterRow}>
-          <PortalSearchField label="Tìm giao dịch" data-testid="transaction-search"
-            placeholder={manager ? 'Tên, mã học viên, mã đơn hoặc mã giao dịch' : 'Mã đơn hoặc mã giao dịch'}
-            value={draft.keyword ?? ''} onChange={event => setDraft({ ...draft, keyword: event.target.value })} />
-          <label className="grid min-w-0 flex-[1_1_150px] gap-1 text-sm sm:flex-initial">Phương thức<Select className={`${managementControl} w-full min-w-0`} value={draft.method ?? ''}
-            onChange={event => setDraft({ ...draft, method: event.target.value })}>
-            <option value="">Tất cả</option>{Object.entries(PAYMENT_METHOD_META).map(([code, meta]) => <option key={code} value={code}>{meta.label}</option>)}
-          </Select></label>
-          <label className="grid min-w-0 flex-[1_1_140px] gap-1 text-sm sm:flex-initial">Trạng thái<Select className={`${managementControl} w-full min-w-0`} value={draft.status ?? ''}
-            onChange={event => setDraft({ ...draft, status: event.target.value })}>
-            <option value="">Tất cả</option>{Object.entries(TRANSACTION_STATUS_META).map(([code, meta]) => <option key={code} value={code}>{meta.label}</option>)}
-          </Select></label>
-        </div>
-        <div className={filterRow}>
-          <label className="grid min-w-0 flex-[1_1_144px] gap-1 text-sm sm:flex-initial">Từ ngày<DatePicker className={`${managementControl} w-full min-w-0`} value={draft.fromDate ?? ''} max={draft.toDate}
-            onChange={event => setDraft({ ...draft, fromDate: event.target.value })} /></label>
-          <label className="grid min-w-0 flex-[1_1_144px] gap-1 text-sm sm:flex-initial">Đến ngày<DatePicker className={`${managementControl} w-full min-w-0`} value={draft.toDate ?? ''} min={draft.fromDate}
-            onChange={event => setDraft({ ...draft, toDate: event.target.value })} /></label>
-          <label className="grid min-w-0 flex-[1_1_180px] gap-1 text-sm sm:flex-initial">Sắp xếp<Select className={`${managementControl} w-full min-w-0`} value={sortKey}
-            onChange={event => handleSortChange(event.target.value as TransactionSortKey)}>
-            {TRANSACTION_SORT_OPTIONS.map((opt) => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
-          </Select></label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit">Lọc giao dịch</Button>
-            <Button type="button" variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>
-          </div>
-        </div>
-      </form>
+      <div className="mb-4">
+        <ListToolbar
+          label="Tìm giao dịch" searchTestId="transaction-search"
+          placeholder={manager ? 'Tên, mã học viên, mã đơn hoặc mã giao dịch' : 'Mã đơn hoặc mã giao dịch'}
+          searchText={draft.keyword ?? ''} onSearchText={(keyword) => setDraft({ ...draft, keyword })}
+          onSubmit={applyFilters} onClear={clearFilters} submitLabel="Lọc giao dịch"
+          isFiltered={isFiltered} resultCount={result?.totalCount} error={rangeInvalid ? 'Ngày bắt đầu không được lớn hơn ngày kết thúc.' : null}
+          submitDisabled={rangeInvalid}
+          sort={{ value: sortKey, options: TRANSACTION_SORT_OPTIONS, onChange: (key) => handleSortChange(key as TransactionSortKey) }}
+        >
+          <ToolbarField label="Phương thức">
+            <Select aria-label="Phương thức" className={managementControl} value={draft.method ?? ''}
+              onChange={event => setDraft({ ...draft, method: event.target.value })}>
+              <option value="">Tất cả phương thức</option>{Object.entries(PAYMENT_METHOD_META).map(([code, meta]) => <option key={code} value={code}>{meta.label}</option>)}
+            </Select>
+          </ToolbarField>
+          <ToolbarField label="Trạng thái">
+            <Select aria-label="Trạng thái" className={managementControl} value={draft.status ?? ''}
+              onChange={event => setDraft({ ...draft, status: event.target.value })}>
+              <option value="">Tất cả trạng thái</option>{Object.entries(TRANSACTION_STATUS_META).map(([code, meta]) => <option key={code} value={code}>{meta.label}</option>)}
+            </Select>
+          </ToolbarField>
+          <ToolbarField label="Từ ngày">
+            <DatePicker aria-label="Từ ngày" className={managementControl} value={draft.fromDate ?? ''} max={draft.toDate}
+              onChange={event => setDraft({ ...draft, fromDate: event.target.value })} />
+          </ToolbarField>
+          <ToolbarField label="Đến ngày">
+            <DatePicker aria-label="Đến ngày" className={managementControl} value={draft.toDate ?? ''} min={draft.fromDate}
+              onChange={event => setDraft({ ...draft, toDate: event.target.value })} />
+          </ToolbarField>
+        </ListToolbar>
+      </div>
       <ManagementTable label="Danh sách giao dịch" headers={headers} tableClassName="pin-code" numericHeaders={['Số tiền']} busy={resource.status === 'loading'}
         footer={<div data-testid="transaction-pages"><ManagementPagination page={page} totalCount={result?.totalCount} onPage={setPage} /></div>}>
         {result?.items.length ? result.items.map((item) => {
           const status = getEnumMeta(TRANSACTION_STATUS_META, item.status)
           return (
             <tr key={JSON.stringify([item.orderCode, item.method, item.transactionCode])} className={managementRow}>
-              <th scope="row" className={`${managementCell} whitespace-nowrap font-medium text-text-primary`}>{item.orderCode}</th>
-              {manager && <td className={`${managementCell} whitespace-nowrap`}>{item.transactionCode ?? '—'}</td>}
+              <th scope="row" className={`${managementCell} whitespace-nowrap font-medium text-text-primary`}>
+                {item.orderCode}
+              </th>
+              {manager && <td className={`${managementCell} whitespace-nowrap`}>{item.memberName}</td>}
               <td className={`${managementCell} whitespace-nowrap`}>{getEnumMeta(PAYMENT_METHOD_META, item.method).label}</td>
               <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                 {formatVnd(item.amount)}
-                {!item.paidAt && <span className="block text-xs text-text-muted">Yêu cầu</span>}
               </td>
-              {manager && <td className={`${managementCell} whitespace-nowrap`}>{item.qrCreatedAt ? <time dateTime={item.qrCreatedAt}>{formatDateTimeVn(item.qrCreatedAt)}</time>
-                : item.method === 'CASH' ? '—' : 'Chưa ghi nhận'}</td>}
-              <td className={`${managementCell} whitespace-nowrap`}>{item.paidAt ? <time dateTime={item.paidAt}>{manager ? formatDateTimeVn(item.paidAt) : formatDateVn(item.paidAt)}</time> : '—'}</td>
+              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
+                {item.paidAt ? <time dateTime={item.paidAt}>{manager ? formatDateTimeVn(item.paidAt) : formatDateVn(item.paidAt)}</time> : '—'}
+              </td>
               <td className={`${managementCell} whitespace-nowrap`}><StatusDot tone={status.tone === 'neutral' ? 'muted' : status.tone} label={status.label} /></td>
-              {manager && <td className={`${managementCell} whitespace-nowrap`}>{item.memberName}<span className="block text-xs text-text-muted">{item.memberCode}</span></td>}
               <td className={`${managementCell} whitespace-nowrap text-right`}>
                 <TableActionGroup>
                   <TableIconAction

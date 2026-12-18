@@ -1,11 +1,11 @@
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
-import { returnToList } from '@/hooks/useListState'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { AddSession } from '@/features/scheduling/components/AddSession'
 import { useCallback, useState } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
-import { ManagementFilters, ManagementHeading, ManagementTable } from '@/components/management/ManagementTable'
+import { UserRound } from 'lucide-react'
+import { ManagementFilters, ManagementHeading, ManagementTable, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton } from '@/components/ui/Skeleton'
@@ -69,7 +69,6 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
     }
   })
 
-  const back = <Button variant="secondary" onClick={() => returnToList(ROUTES.MANAGER.CLASSES, onNavigate)}>Quay lại danh sách lớp</Button>
   const status = record ? getEnumMeta(CLASS_STATUS_META, record.status) : undefined
 
   return (
@@ -77,7 +76,6 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
       <ManagementHeading
         title={record?.name ?? 'Chi tiết lớp học'}
         description={record ? `${record.sportName} · ${record.courseName}` : undefined}
-        action={back}
       />
       {dialog.current && (() => {
         const { key, value } = dialog.current
@@ -107,7 +105,7 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
       )}
       {record && status && (
         <>
-          <section aria-label="Thông tin lớp" className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+          <section aria-label="Thông tin lớp" className="flex flex-col gap-5 rounded-[8px] border border-border-default bg-bg-card p-[22px] backdrop-blur-md">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-4">
               <StatusDot tone={statusTone(status)} textClassName="text-text-primary" label={status.label} />
               <div className="flex flex-wrap gap-2">
@@ -155,13 +153,13 @@ export function ClassManageDetailPage({ classId, onNavigate }: { classId: number
           )}
           {tab === 'training' && <ClassTrainingLinks classId={record.id} links={trainingLinks} onNavigate={onNavigate} />}
           {tab === 'syllabus' && (
-            <section className="flex flex-col gap-5 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] text-sm backdrop-blur-md">
+            <section className="flex flex-col gap-5 rounded-[8px] border border-border-default bg-bg-card p-[22px] text-sm backdrop-blur-md">
               <div>
-                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Mục tiêu đầu ra</h2>
+                <h2 className="mb-1.5 font-sans text-[15px] font-bold tracking-[-0.01em] text-text-primary">Mục tiêu đầu ra</h2>
                 <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.learningOutcomes || 'Chưa có nội dung.'}</p>
               </div>
               <div className="border-t border-white/[0.07] pt-4">
-                <h2 className="mb-1.5 font-display text-[15px] font-bold tracking-[-0.01em] text-text-primary">Đề cương</h2>
+                <h2 className="mb-1.5 font-sans text-[15px] font-bold tracking-[-0.01em] text-text-primary">Đề cương</h2>
                 <p className="whitespace-pre-wrap break-words leading-relaxed text-text-secondary">{record.syllabus || 'Chưa có nội dung.'}</p>
               </div>
             </section>
@@ -203,18 +201,21 @@ function ClassFacts({ record }: { record: ClassDetail }) {
 function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenProfile?: (memberId: number) => void }) {
   // The server omits health fields entirely for viewers who may not read them.
   const showHealth = record.roster.some((item) => item.hasHealthFlag != null || item.injuryNote != null)
-  const headers = ['Học viên', 'Giới tính & tuổi', 'Mục tiêu tập luyện', ...(showHealth ? ['Lưu ý sức khỏe'] : []),
-    ...(onOpenProfile ? ['Đào tạo'] : [])]
+  const headers = ['Học viên', 'Mã HV', 'Giới tính & tuổi', 'Mục tiêu tập luyện', ...(showHealth ? ['Lưu ý sức khỏe'] : []),
+    ...(onOpenProfile ? [{ label: 'Thao tác', align: 'right' as const }] : [])]
   return (
-    <PaginatedRows rows={record.roster}>
+    <PaginatedRows rows={record.roster}
+      searchText={(item) => `${item.memberName} ${item.memberCode} ${item.trainingGoal ?? ''}`} searchLabel="Tìm học viên"
+      sorts={[
+        { key: 'name', label: 'Học viên A → Z', compare: (a, b) => a.memberName.localeCompare(b.memberName, 'vi') },
+        { key: 'code', label: 'Mã học viên', compare: (a, b) => a.memberCode.localeCompare(b.memberCode) },
+      ]}>
       {(pageRows) => (
         <ManagementTable label="Học viên đã thanh toán" headers={headers}>
           {record.roster.length ? pageRows.map((item) => (
             <tr key={item.enrollmentId} className={managementRow}>
-              <td className={managementCell}>
-                <span className="block font-semibold text-text-primary">{item.memberName}</span>
-                <span className="block font-mono text-xs tabular-nums text-text-muted">{item.memberCode}</span>
-              </td>
+              <td className={`${managementCell} font-semibold text-text-primary`}>{item.memberName}</td>
+              <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{item.memberCode}</td>
               <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
                 {formatGenderVn(item.gender)}{item.age != null ? ` · ${item.age} tuổi` : ''}
               </td>
@@ -227,11 +228,12 @@ function RosterTable({ record, onOpenProfile }: { record: ClassDetail; onOpenPro
                 </td>
               )}
               {onOpenProfile && (
-                <td className={managementCell}>
-                  <Button variant="secondary" className="whitespace-nowrap" aria-label={`Hồ sơ tập luyện của ${item.memberName}`}
-                    onClick={() => onOpenProfile(item.memberId)}>
-                    Hồ sơ
-                  </Button>
+                <td className={`${managementCell} text-right`}>
+                  <TableActionGroup>
+                    <TableIconAction label={`Hồ sơ tập luyện của ${item.memberName}`}
+                      icon={<UserRound className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => onOpenProfile(item.memberId)} />
+                  </TableActionGroup>
                 </td>
               )}
             </tr>

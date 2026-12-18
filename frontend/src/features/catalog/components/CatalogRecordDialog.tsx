@@ -19,7 +19,7 @@ export function CatalogRecordDialog<T>({ title, load, onClose, onOutdated, child
   if (resource.status === 'ready') return children(resource.data)
 
   return (
-    <ManagementDialog title={title} onClose={() => {
+    <ManagementDialog size="standard" title={title} onClose={() => {
       // The record may be gone; do not leave its old row on screen.
       if (resource.status === 'error') onOutdated()
       onClose()

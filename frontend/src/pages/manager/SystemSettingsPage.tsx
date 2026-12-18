@@ -1,3 +1,7 @@
+import { managementRow } from '@/components/management/managementPresentation'
+import { ManagementTable } from '@/components/management/ManagementTable'
+import { TimeField } from '@/components/ui/TimeField'
+import { normalizeTimeInput } from '@/utils/date'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -164,7 +168,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
     const previews: PendingChangePreview[] = []
 
     for (const item of items) {
-      const nextVal = (draftValues[item.key] ?? item.value).trim()
+      let nextVal = (draftValues[item.key] ?? item.value).trim()
       if (item.valueType === 'int') {
         const parsed = Number(nextVal)
         if (!nextVal || !Number.isInteger(parsed)) {
@@ -186,10 +190,12 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           return
         }
       } else if (item.valueType === 'time') {
-        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(nextVal)) {
+        const time = normalizeTimeInput(nextVal)
+        if (!time) {
           setErrorMsg(`Tham số "${getSystemSettingLabel(item.key, item.description)}" phải đúng định dạng HH:mm (00:00–23:59).`)
           return
         }
+        nextVal = time
       }
 
       if (nextVal !== item.value) {
@@ -217,23 +223,28 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
 
   const prepareHoursConfirm = () => {
     setErrorMsg(null)
+    const nextHours: OpeningHourEntry[] = []
     for (const row of draftHours) {
-      if (!row.closed) {
-        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(row.open) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(row.close)) {
-          setErrorMsg(`${DAY_LABELS[row.day]}: Giờ mở / đóng phải đúng định dạng HH:mm.`)
-          return
-        }
-        if (row.close <= row.open) {
-          setErrorMsg(
-            `${DAY_LABELS[row.day]}: Giờ đóng cửa (${row.close}) phải sau giờ mở cửa (${row.open}).`,
-          )
-          return
-        }
+      const open = normalizeTimeInput(row.open)
+      const close = normalizeTimeInput(row.close)
+      if (row.closed) {
+        const saved = openingHours.find((day) => day.day === row.day)
+        nextHours.push({ ...row, open: open ?? saved?.open ?? '', close: close ?? saved?.close ?? '' })
+        continue
       }
+      if (!open || !close) {
+        setErrorMsg(`${DAY_LABELS[row.day]}: Giờ mở / đóng phải đúng định dạng HH:mm.`)
+        return
+      }
+      if (close <= open) {
+        setErrorMsg(`${DAY_LABELS[row.day]}: Giờ đóng cửa (${close}) phải sau giờ mở cửa (${open}).`)
+        return
+      }
+      nextHours.push({ ...row, open, close })
     }
 
     const oldJson = JSON.stringify(openingHours)
-    const newJson = JSON.stringify(draftHours)
+    const newJson = JSON.stringify(nextHours)
     if (oldJson === newJson) {
       setIsEditingHours(false)
       return
@@ -253,7 +264,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           key: 'center.opening_hours',
           label: 'Giờ mở cửa trung tâm (hiển thị ngay trên Trang chủ)',
           oldValue: formatOpeningHoursSummary(openingHours),
-          newValue: formatOpeningHoursSummary(draftHours),
+          newValue: formatOpeningHoursSummary(nextHours),
         },
       ],
     })
@@ -335,9 +346,9 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           </section>
         )}
         {/* Opening Hours Section (center.opening_hours) + Live P01 Preview */}
-        <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+        <section className="rounded-[8px] border border-border-default bg-bg-card p-[22px] backdrop-blur-md">
           <div className="mb-[18px] flex flex-wrap items-center justify-between gap-[12px] border-b border-white/[0.07] pb-[14px]">
-            <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+            <h2 className="text-section-heading font-semibold text-text-primary">
               Bảng giờ mở cửa theo thứ trong tuần
             </h2>
             {!isEditingHours ? (
@@ -373,96 +384,77 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
           <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
             {/* 7-day table */}
             <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0e]/80 xl:col-span-8">
-              <PaginatedRows hideSinglePage rows={isEditingHours ? draftHours : openingHours}>
+              <PaginatedRows rows={isEditingHours ? draftHours : openingHours}>
                 {(pageRows) => (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left font-sans text-[13px]">
-                      <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
-                        <tr>
-                          <th className="whitespace-nowrap px-4 py-3 font-medium">Thứ</th>
-                          <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ mở cửa</th>
-                          <th className="whitespace-nowrap px-4 py-3 font-medium">Giờ đóng cửa</th>
-                          <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/[0.05]">
-                        {pageRows.map((row) => (
-                          <tr key={row.day} className="transition-colors hover:bg-white/[0.03]">
-                            <td className="whitespace-nowrap px-4 py-3 font-semibold text-text-primary">
-                              {DAY_LABELS[row.day] ?? `Thứ ${row.day}`}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {isEditingHours ? (
-                                <input
-                                  type="time"
-                                  value={row.open}
-                                  disabled={row.closed}
-                                  aria-label={`Giờ mở ${DAY_LABELS[row.day]}`}
-                                  onChange={(e) => {
-                                    const next = draftHours.map((item) =>
-                                      item.day === row.day ? { ...item, open: e.target.value } : item,
-                                    )
-                                    setDraftHours(next)
-                                  }}
-                                  className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
-                                />
-                              ) : (
-                                <span className="font-mono tabular-nums text-text-primary">
-                                  {row.closed ? '—' : row.open}
-                                </span>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {isEditingHours ? (
-                                <input
-                                  type="time"
-                                  value={row.close}
-                                  disabled={row.closed}
-                                  aria-label={`Giờ đóng ${DAY_LABELS[row.day]}`}
-                                  onChange={(e) => {
-                                    const next = draftHours.map((item) =>
-                                      item.day === row.day ? { ...item, close: e.target.value } : item,
-                                    )
-                                    setDraftHours(next)
-                                  }}
-                                  className="h-[34px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none disabled:opacity-40"
-                                />
-                              ) : (
-                                <span className="font-mono tabular-nums text-text-primary">
-                                  {row.closed ? '—' : row.close}
-                                </span>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {isEditingHours ? (
-                                <label className="inline-flex cursor-pointer items-center gap-[8px] text-[13px] text-text-secondary">
-                                  <Checkbox
-                                    checked={row.closed}
-                                    onChange={(e) => {
-                                      const next = draftHours.map((item) =>
-                                        item.day === row.day ? { ...item, closed: e.target.checked } : item,
-                                      )
-                                      setDraftHours(next)
-                                    }}
-                                    className="h-[16px] w-[16px] accent-brand-orange"
-                                  />
-                                  <span>Nghỉ cả ngày</span>
-                                </label>
-                              ) : row.closed ? (
-                                <span className="rounded-full bg-rose-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-rose-400">
-                                  Đóng cửa
-                                </span>
-                              ) : (
-                                <span className="rounded-full bg-emerald-500/15 px-[8px] py-[2px] text-[11px] font-semibold text-emerald-400">
-                                  Mở cửa
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <ManagementTable label="Giờ mở cửa theo ngày" headers={['Thứ', 'Giờ mở cửa', 'Giờ đóng cửa', 'Trạng thái']}>
+                  {pageRows.map((row) => (
+                    <tr key={row.day} className={managementRow}>
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-text-primary">
+                        {DAY_LABELS[row.day] ?? `Thứ ${row.day}`}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {isEditingHours ? (
+                          <TimeField
+                            value={row.open}
+                            required={!row.closed}
+                            disabled={row.closed}
+                            aria-label={`Giờ mở ${DAY_LABELS[row.day]}`}
+                            onValueChange={(value) => setDraftHours((previous) => previous.map((item) =>
+                              item.day === row.day ? { ...item, open: value } : item,
+                            ))}
+                          />
+                        ) : (
+                          <span className="font-sans tabular-nums text-text-primary">
+                            {row.closed ? '—' : row.open}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {isEditingHours ? (
+                          <TimeField
+                            value={row.close}
+                            required={!row.closed}
+                            disabled={row.closed}
+                            aria-label={`Giờ đóng ${DAY_LABELS[row.day]}`}
+                            onValueChange={(value) => setDraftHours((previous) => previous.map((item) =>
+                              item.day === row.day ? { ...item, close: value } : item,
+                            ))}
+                          />
+                        ) : (
+                          <span className="font-sans tabular-nums text-text-primary">
+                            {row.closed ? '—' : row.close}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        {isEditingHours ? (
+                          <label className="inline-flex cursor-pointer items-center gap-[8px] text-[13px] text-text-secondary">
+                            <Checkbox
+                              checked={row.closed}
+                              onChange={(e) => {
+                                const next = draftHours.map((item) =>
+                                  item.day === row.day ? { ...item, closed: e.target.checked } : item,
+                                )
+                                setDraftHours(next)
+                              }}
+                              className="h-[16px] w-[16px] accent-brand-orange"
+                            />
+                            <span>Nghỉ cả ngày</span>
+                          </label>
+                        ) : row.closed ? (
+                          <span className="rounded-full bg-rose-500/15 px-[8px] py-[2px] text-xs font-semibold text-rose-400">
+                            Đóng cửa
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-emerald-500/15 px-[8px] py-[2px] text-xs font-semibold text-emerald-400">
+                            Mở cửa
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+
+                  </ManagementTable>
                 )}
               </PaginatedRows>
             </div>
@@ -473,7 +465,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                 <p className="font-sans text-[12px] font-medium text-text-muted">
                   Xem trước trang chủ công khai
                 </p>
-                <h3 className="mt-[4px] font-display text-[16px] font-bold tracking-[-0.01em] text-text-primary">
+                <h3 className="mt-[4px] font-sans text-[16px] font-bold tracking-[-0.01em] text-text-primary">
                   Giờ hoạt động Kinetra
                 </h3>
                 <ul className="mt-[12px] divide-y divide-white/[0.06] font-sans text-[13px]">
@@ -487,7 +479,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                         className={
                           h.closed
                             ? 'font-semibold text-rose-400'
-                            : 'font-mono font-semibold tabular-nums text-text-primary'
+                            : 'font-sans font-semibold tabular-nums text-text-primary'
                         }
                       >
                         {h.closed ? 'Nghỉ' : `${h.open} – ${h.close}`}
@@ -507,11 +499,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
             return (
               <section
                 key={groupName}
-                className="flex flex-col gap-[14px] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md"
+                className="flex flex-col gap-[14px] rounded-[8px] border border-border-default bg-bg-card p-[22px] backdrop-blur-md"
               >
                 <div className="flex items-center justify-between border-b border-white/[0.07] pb-[14px]">
                   <div>
-                    <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                    <h2 className="text-section-heading font-semibold text-text-primary">
                       Nhóm: {groupName}
                     </h2>
                     <p className="font-sans text-[12px] tabular-nums text-text-muted">{items.length} tham số</p>
@@ -544,7 +536,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                   )}
                 </div>
 
-                <PaginatedRows hideSinglePage rows={items}>
+                <PaginatedRows rows={items}>
                   {(pageRows) => (
                     <div className="flex flex-col divide-y divide-white/[0.06]">
                       {pageRows.map((item) => (
@@ -556,14 +548,14 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                             <span className="break-words font-sans text-[13px] font-medium text-text-primary">
                               {getSystemSettingLabel(item.key, item.description)}
                             </span>
-                            <span className="font-sans text-[11px] tabular-nums text-text-muted">
+                            <span className="font-sans text-xs tabular-nums text-text-muted">
                               Mặc định: {displaySettingValue(item, item.defaultValue)}
                               {item.min != null && item.max != null
                                 ? ` (Cho phép: ${item.min}–${item.max})`
                                 : ''}
                             </span>
                             {item.updatedByName && item.updatedAt && (
-                              <span className="font-sans text-[11px] text-text-muted">
+                              <span className="font-sans text-xs text-text-muted">
                                 {item.updatedByName} · {formatDateTimeVn(item.updatedAt)}
                               </span>
                             )}
@@ -583,9 +575,14 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                                     }
                                   />
                                 </label>
+                              ) : item.valueType === 'time' ? (
+                                <TimeField required aria-label={getSystemSettingLabel(item.key, item.description)}
+                                  value={draftValues[item.key] ?? item.value}
+                                  onValueChange={(value) => setDraftValues((prev) => ({ ...prev, [item.key]: value }))}
+                                  className="w-28 text-right" />
                               ) : (
                               <input
-                                type={item.valueType === 'time' ? 'time' : 'number'}
+                                type="number"
                                 value={draftValues[item.key] ?? item.value}
                                 min={item.min}
                                 max={item.max}
@@ -593,11 +590,11 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                                 onChange={(e) =>
                                   setDraftValues((prev) => ({ ...prev, [item.key]: e.target.value }))
                                 }
-                                className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-mono text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
+                                className="h-[36px] w-[112px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] text-right font-sans text-[13px] tabular-nums text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
                               />
                               )
                             ) : (
-                              <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-mono text-[13px] font-semibold tabular-nums text-brand-orange">
+                              <span className="whitespace-nowrap rounded-[6px] border border-white/[0.08] bg-white/[0.03] px-[10px] py-[5px] font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
                                 {displaySettingValue(item, item.value)}
                               </span>
                             )}
@@ -617,6 +614,7 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
         {/* Confirmation Modal (UC41 Basic Flow step 5) */}
         {pendingConfirm && (
           <ManagementDialog
+            size="wide"
             title="Kiểm tra các thay đổi trước khi lưu"
             onClose={() => {
               if (!isSaving) setPendingConfirm(null)
@@ -629,35 +627,25 @@ export function SystemSettingsPage({ onNavigate, onLoggedOut }: SystemSettingsPa
                 description="Giá trị mới không áp ngược cho đơn, gói, lớp đã tạo trước thời điểm cập nhật. Thay đổi sẽ được ghi vào Nhật ký thao tác."
               />
 
-              <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90">
-                <PaginatedRows hideSinglePage rows={pendingConfirm.previews}>
+              <div className="overflow-hidden rounded-[8px] border border-border-default bg-bg-card">
+                <PaginatedRows rows={pendingConfirm.previews}>
                   {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Tham số</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị cũ</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Giá trị mới</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {pageRows.map((row) => (
-                            <tr key={row.key} className="transition-colors hover:bg-white/[0.03]">
-                              <td className="min-w-[200px] max-w-[360px] px-4 py-3 font-medium leading-[1.5] text-text-primary">
-                                {row.label}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-rose-300">
-                                {row.oldValue}
-                              </td>
-                              <td className="px-4 py-3 font-mono text-[12px] tabular-nums text-emerald-300">
-                                {row.newValue}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <ManagementTable label="Thay đổi cấu hình" headers={['Tham số', 'Giá trị cũ', 'Giá trị mới']}>
+                    {pageRows.map((row) => (
+                      <tr key={row.key} className={managementRow}>
+                        <td className="min-w-[200px] max-w-[360px] px-4 py-3 font-medium leading-[1.5] text-text-primary">
+                          {row.label}
+                        </td>
+                        <td className="px-4 py-3 font-sans text-[12px] tabular-nums text-rose-300">
+                          {row.oldValue}
+                        </td>
+                        <td className="px-4 py-3 font-sans text-[12px] tabular-nums text-emerald-300">
+                          {row.newValue}
+                        </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
               </div>

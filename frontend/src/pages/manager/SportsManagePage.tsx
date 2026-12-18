@@ -1,4 +1,6 @@
 import { useCallback, useState, type ChangeEvent, type FormEvent } from 'react'
+import { StatusFilter } from '@/components/management/StatusFilter'
+import { dateSort, numberSort, textSort } from '@/features/catalog/sorting'
 import { PauseCircle, Pencil, PlayCircle, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -10,7 +12,10 @@ import {
   TableActionGroup,
   TableIconAction,
 } from '@/components/management/ManagementTable'
-import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
+import { ViewToggle, type ListView } from '@/components/management/ViewToggle'
+import { RoomImage } from '@/features/catalog/components/RoomImage'
+import { ZoomableImage } from '@/features/catalog/components/ZoomableImage'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/TextField'
 import { createSport, deleteSport, getSport, listSports, updateSport } from '@/features/catalog/api/catalogApi'
@@ -30,9 +35,8 @@ import {
   resolveUploadedImageUrl,
   uploadImageApi,
 } from '@/lib/uploads/imageUpload'
-import { Select } from '@/components/ui/Select'
 
-const columns = ['Tên môn học', 'Số khóa học', 'Trạng thái', 'Thao tác']
+const columns = ['Môn học', { label: 'Số khóa', className: 'hidden w-20 sm:table-cell' }, { label: 'Trạng thái', className: 'w-44' }, { label: 'Thao tác', align: 'right', className: 'w-40' }] as const
 
 interface SportFormProps {
   onClose: () => void
@@ -121,7 +125,7 @@ function SportForm({ sport, onClose, onSaved, onOutdated }: SportFormProps & {
   }
 
   return (
-    <ManagementDialog title={sport ? 'Sửa môn học' : 'Thêm môn học'} onClose={close}>
+    <ManagementDialog size="standard" title={sport ? 'Sửa môn học' : 'Thêm môn học'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
         {stale && <CatalogStaleRecord />}
@@ -169,12 +173,25 @@ function SportForm({ sport, onClose, onSaved, onOutdated }: SportFormProps & {
   )
 }
 
+
+const SPORT_LOCAL = {
+  searchText: (sport: SportDto) => sport.name,
+  sorts: [
+    textSort<SportDto>('name-asc', 'Tên A → Z', (sport) => sport.name),
+    textSort<SportDto>('name-desc', 'Tên Z → A', (sport) => sport.name, 'desc'),
+    numberSort<SportDto>('courses-desc', 'Nhiều khóa học nhất', (sport) => sport.courseCount, 'desc'),
+    dateSort<SportDto>('newest', 'Mới tạo gần đây', (sport) => sport.createdAt),
+  ],
+}
+
 export function SportsManagePage() {
   const { showToast } = useToast()
-  const list = useCatalogList(listSports, { status: '' })
+  const list = useCatalogList(listSports, { status: '' }, SPORT_LOCAL)
   const form = useFormInstance<{ sportId?: number }>()
   const [confirm, setConfirm] = useState<{ sport: SportDto; action: 'deactivate' | 'delete' }>()
+  const [selected, setSelected] = useState<SportDto>()
   const write = useCatalogMutation()
+  const [view, setView] = useState<ListView>('table')
 
   // Page-level writes end here and leave any open form alone; a form closes only itself.
   function saved(title: string) {
@@ -209,37 +226,8 @@ export function SportsManagePage() {
     saved('Đã xóa môn học')
   })
 
-  return (
-    <>
-      <ManagementHeading title="Môn Học"
-        action={<Button onClick={() => form.open({})}>Thêm môn học</Button>} />
-      <div className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-3.5 backdrop-blur-md">
-        <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
-          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear}>
-          <Select aria-label="Trạng thái môn học" className={managementControl} value={list.query.status}
-            onChange={(event) => list.setFilter({ status: event.target.value })}>
-            <option value="">Tất cả trạng thái</option>
-            <option value="ACTIVE">Đang sử dụng</option>
-            <option value="INACTIVE">Ngừng sử dụng</option>
-          </Select>
-        </CatalogFilterBar>
-      </div>
-      <CatalogWriteError message={write.error} />
-      <ManagementTable label="Danh sách môn học" headers={columns} busy={list.resource.status === 'loading'}
-        footer={<ManagementPagination page={list.query.page} totalCount={list.data?.totalCount} onPage={list.setPage} />}>
-        {list.data?.items.length ? list.data.items.map((sport) => (
-          <tr key={sport.id} className={managementRow}>
-            <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
-              <span className="block whitespace-nowrap font-semibold text-text-primary">{sport.name}</span>
-              {sport.description && <span className="block truncate text-xs text-text-muted">{sport.description}</span>}
-            </td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{sport.courseCount} khóa học</td>
-            <td className={`${managementCell} whitespace-nowrap`}>
-              <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-nowrap text-text-secondary"
-                label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
-            </td>
-            <td className={`${managementCell} whitespace-nowrap text-right`}>
-              <TableActionGroup>
+  const actionsFor = (sport: SportDto) => (
+    <TableActionGroup className="max-sm:gap-0">
                 <TableIconAction
                   label={`Sửa môn ${sport.name}`}
                   aria-label={`Sửa môn ${sport.name}`}
@@ -273,6 +261,69 @@ export function SportsManagePage() {
                   onClick={() => setConfirm({ sport, action: 'delete' })}
                 />
               </TableActionGroup>
+  )
+
+  return (
+    <>
+      <ManagementHeading title="Môn Học"
+        action={<div className="flex flex-wrap gap-2">
+          <ViewToggle value={view} onChange={setView} />
+          <Button onClick={() => form.open({})}>Thêm môn học</Button>
+        </div>} />
+      <CatalogFilterBar label="Tìm môn học" placeholder="Tìm theo tên môn…" searchText={list.searchText}
+          onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort} instant>
+<StatusFilter label="Trạng thái môn học" value={list.query.status} onChange={(status) => list.setFilter({ status })}
+            options={[{ value: 'ACTIVE', label: 'Đang sử dụng' }, { value: 'INACTIVE', label: 'Ngừng sử dụng' }]} />
+        </CatalogFilterBar>
+      <CatalogWriteError message={write.error} />
+      {view === 'grid' && list.data?.items.length ? (
+        <>
+          <ul aria-label="Danh sách môn học dạng lưới" className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 min-[90rem]:grid-cols-4">
+            {list.data.items.map((sport) => (
+              <li key={sport.id} className="min-w-0">
+                <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border-default bg-bg-card transition-colors hover:border-white/[0.16]">
+                  <ZoomableImage src={sport.imageUrl ?? undefined} title={sport.name} className="aspect-[16/10] w-full" />
+                  <div className="flex min-w-0 grow flex-col gap-2.5 p-4">
+                    <button type="button" aria-label={`Chi tiết môn ${sport.name}`} onClick={() => setSelected(sport)}
+                      className="line-clamp-2 text-left text-base font-semibold text-text-primary hover:text-brand-orange hover:underline">
+                      {sport.name}
+                    </button>
+                    <span className="text-xs tabular-nums text-text-muted">{sport.courseCount} khóa học</span>
+                    <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-normal text-text-secondary"
+                      label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
+                    <div className="mt-auto flex justify-end border-t border-white/[0.07] pt-3">{actionsFor(sport)}</div>
+                  </div>
+                </article>
+              </li>
+            ))}
+          </ul>
+          <div className="overflow-hidden rounded-xl border border-border-default bg-bg-card">
+            <ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data.totalCount} onPage={list.setPage} />
+          </div>
+        </>
+      ) : (
+      <ManagementTable label="Danh sách môn học" headers={columns} busy={list.resource.status === 'loading'}
+        footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
+        {list.data?.items.length ? list.data.items.map((sport) => (
+          <tr key={sport.id} className={managementRow}>
+            <td className={`${managementCell} min-w-24`}>
+              <div className="flex items-center gap-3">
+                <ZoomableImage src={sport.imageUrl ?? undefined} title={sport.name} className="h-12 w-[4.5rem] rounded-md" />
+                <div className="min-w-0">
+                  <button type="button" className="text-left font-semibold text-text-primary hover:text-brand-orange hover:underline"
+                    aria-label={`Chi tiết môn ${sport.name}`} onClick={() => setSelected(sport)}>
+                    {sport.name}
+                  </button>
+                </div>
+              </div>
+            </td>
+            <td className={`${managementCell} hidden whitespace-nowrap tabular-nums sm:table-cell`}>{sport.courseCount}</td>
+            <td className={managementCell}>
+              <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-normal text-text-secondary"
+                label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
+            </td>
+            <td className={`${managementCell} whitespace-nowrap text-right max-sm:px-2`}>
+              {actionsFor(sport)}
             </td>
           </tr>
         )) : (
@@ -282,6 +333,7 @@ export function SportsManagePage() {
             onClear={list.isFiltered ? list.clear : undefined} />
         )}
       </ManagementTable>
+      )}
       {form.current && (() => {
         const { key, value } = form.current
         return (
@@ -289,6 +341,17 @@ export function SportsManagePage() {
             onOutdated={list.reload} onSaved={(title) => { form.close(key); saved(title) }} />
         )
       })()}
+      {selected && (
+        <ManagementDialog size="standard" title={selected.name} onClose={() => setSelected(undefined)}>
+          <RoomImage key={selected.imageUrl ?? ''} src={selected.imageUrl ?? undefined} alt={`Ảnh môn ${selected.name}`} className="mb-4 aspect-[16/7] w-full rounded-lg" />
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div><dt className="text-text-muted">Trạng thái</dt><dd>{selected.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'}</dd></div>
+            <div><dt className="text-text-muted">Khóa học</dt><dd className="tabular-nums">{selected.courseCount}</dd></div>
+          </dl>
+          <h3 className="mt-6 text-section-heading font-semibold">Mô tả</h3>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-text-secondary">{selected.description || 'Chưa có mô tả.'}</p>
+        </ManagementDialog>
+      )}
       {confirm && (confirm.action === 'delete' ? (
         <CatalogConfirm title={`Xóa môn ${confirm.sport.name}?`}
           description="Chỉ xóa được môn chưa có khóa học. Môn đã có khóa học hãy chuyển sang Ngừng sử dụng."

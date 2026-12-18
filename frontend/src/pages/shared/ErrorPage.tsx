@@ -104,7 +104,7 @@ export function ErrorPage({ status, onNavigate, home }: ErrorPageProps) {
           <p
             data-testid={`error-status-${status}`}
             aria-hidden="true"
-            className={`font-display text-[72px] font-bold leading-none tracking-[-0.02em] tabular-nums sm:text-[88px] ${message.color}`}
+            className={`font-sans text-[72px] font-bold leading-none tracking-[-0.02em] tabular-nums sm:text-[88px] ${message.color}`}
           >
             {status}
           </p>
@@ -112,7 +112,7 @@ export function ErrorPage({ status, onNavigate, home }: ErrorPageProps) {
           <h1
             ref={title}
             tabIndex={-1}
-            className="mt-4 font-display text-[22px] font-bold uppercase leading-[1.25] text-text-primary focus:outline-none sm:text-[26px]"
+            className="mt-4 font-sans text-[22px] font-bold uppercase leading-[1.25] text-text-primary focus:outline-none sm:text-[26px]"
           >
             {message.title}
           </h1>

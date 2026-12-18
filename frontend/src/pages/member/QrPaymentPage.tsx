@@ -399,7 +399,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
             <div className="flex min-w-0 flex-1 flex-col items-start gap-4">
               <div className="flex w-full flex-wrap items-center justify-between gap-2">
                 <StatusDot tone="orange" label="Đang chờ thanh toán (tự động kiểm tra mỗi 3 giây)" />
-                <p className="inline-flex items-baseline gap-2 font-display text-[20px] font-bold leading-[1.25] tabular-nums text-brand-orange">
+                <p className="inline-flex items-baseline gap-2 font-sans text-[20px] font-bold leading-[1.25] tabular-nums text-brand-orange">
                   <span className="text-[12px] font-semibold uppercase tracking-[0.48px] text-text-muted">
                     Hết hạn sau
                   </span>
@@ -408,7 +408,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                <p className="font-display text-[36px] font-bold leading-[1.15] tabular-nums text-text-primary sm:text-[40px]">
+                <p className="font-sans text-[36px] font-bold leading-[1.15] tabular-nums text-text-primary sm:text-[40px]">
                   <AnimatedVnd value={order.amountVnd} />
                 </p>
                 <button
@@ -494,14 +494,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       {effectiveStatus === ORDER_STATUS.Paid && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[15px] font-bold text-text-primary">
+            <span className="font-sans text-[15px] font-bold text-text-primary">
               Kinetra · Đã thanh toán
             </span>
             <StatusDot tone="success" label="ĐÃ THANH TOÁN" />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
               Thanh toán thành công
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
@@ -567,14 +567,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       {effectiveStatus === ORDER_STATUS.Expired && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[15px] font-bold text-text-primary">
+            <span className="font-sans text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="warning" label="ĐƠN HẾT HẠN · 00:00" />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
               Mã thanh toán đã hết hạn
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
@@ -585,7 +585,7 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
 
           <div className="flex w-full flex-col items-center gap-6 sm:flex-row">
             <div className="flex h-[170px] w-[170px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-[#0b0d12]">
-              <span className="font-display text-[28px] font-bold tabular-nums text-status-warning">00:00</span>
+              <span className="font-sans text-[28px] font-bold tabular-nums text-status-warning">00:00</span>
               <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
                 Mã QR đã khóa
               </span>
@@ -635,14 +635,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       {effectiveStatus === ORDER_STATUS.NeedsResolution && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[15px] font-bold text-text-primary">
+            <span className="font-sans text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="danger" label={ORDER_STATUS_META.NEEDS_REVIEW.label} />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
               Giao dịch đang chờ đối soát
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
@@ -701,14 +701,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       {effectiveStatus === ORDER_STATUS.Cancelled && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[15px] font-bold text-text-primary">
+            <span className="font-sans text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="muted" label="ĐÃ HỦY ĐƠN" />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
               Đơn thanh toán đã được hủy
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
@@ -747,14 +747,14 @@ export function QrPaymentPage({ orderId, membershipOnly, onNavigate, onLoggedOut
       {effectiveStatus === ORDER_STATUS.Resolved && (
         <section className="mx-auto flex w-full max-w-[680px] flex-col items-start gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md sm:p-9">
           <div className="flex w-full items-center justify-between gap-2">
-            <span className="font-display text-[15px] font-bold text-text-primary">
+            <span className="font-sans text-[15px] font-bold text-text-primary">
               Kinetra · Thanh toán VietQR
             </span>
             <StatusDot tone="success" label="ĐÃ ĐỐI SOÁT & XỬ LÝ" />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold leading-[1.22] tracking-tight text-text-primary">
               Giao dịch đã được xử lý xong
             </h2>
             <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { PremiumDivider } from '@/components/ui/PremiumDivider'
+import { PageHeader } from '@/components/ui/PageHeader'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 
 export type ManagerNavId = 'home' | 'reports' | 'transactions' | 'audit-logs' | 'settings' | 'password'
@@ -25,16 +25,7 @@ export function ManagerPortalLayout({
 }: ManagerPortalLayoutProps) {
   return (
     <>
-      <div className="mb-4 flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
-            {title}
-          </h1>
-          {headerAction && <div className="shrink-0">{headerAction}</div>}
-        </div>
-        <PremiumDivider />
-      </div>
-
+      <PageHeader title={title} actions={headerAction} className="mb-6" />
       <div>{children}</div>
     </>
   )

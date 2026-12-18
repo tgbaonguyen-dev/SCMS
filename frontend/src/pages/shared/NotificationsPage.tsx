@@ -1,3 +1,4 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
@@ -208,7 +209,6 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
 
   const pageBody: ReactNode = (
     <motion.div
@@ -369,26 +369,8 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
           )}
 
           {totalCount > 0 && (
-            <div className="mt-[16px] flex items-center justify-end gap-[10px] border-t border-border-subtle/60 pt-[12px]">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </Button>
-              <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-secondary">
-                Trang {page} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </Button>
+            <div className="mt-[16px] overflow-hidden rounded-xl border border-border-default">
+              <ManagementPagination page={page} pageSize={MANAGEMENT_PAGE_SIZE} totalCount={totalCount} onPage={setPage} />
             </div>
           )}
         </section>
@@ -429,7 +411,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
       notifications={<NotificationBellDropdown onNavigate={onNavigate} />}
     >
       <div className="mb-4 flex flex-col gap-3.5">
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+        <h1 className="font-sans text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
           Thông Báo Của Tôi
         </h1>
         <PremiumDivider />

@@ -21,6 +21,7 @@ const classPath = (id: number) => managementRecordPath(CLASSES, id)
 const sessionPath = (id: number) => managementRecordPath(SESSIONS, id)
 
 export interface ClassListQuery {
+  pageSize?: number
   search: string
   page: number
   status: string
@@ -30,7 +31,7 @@ export interface ClassListQuery {
 
 export function listClasses(query: ClassListQuery, signal?: AbortSignal) {
   return httpRequest<PagedResult<ClassListItem>>(CLASSES, {
-    query: { ...query, pageSize: MANAGEMENT_PAGE_SIZE }, signal,
+    query: { pageSize: MANAGEMENT_PAGE_SIZE, ...query }, signal,
   })
 }
 

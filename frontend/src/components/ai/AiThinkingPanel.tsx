@@ -46,7 +46,7 @@ export function AiThinkingPanel({
               aria-hidden="true"
               className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand-orange"
             />
-            <h2 className="font-display text-[18px] font-bold uppercase tracking-wide text-text-primary">
+            <h2 className="font-sans text-[18px] font-bold uppercase tracking-wide text-text-primary">
               Đang tạo đề xuất bài tập
             </h2>
             {className && (

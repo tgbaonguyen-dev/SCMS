@@ -210,14 +210,17 @@ export function timeToMinutes(time: string): number | null {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null
 }
 
+/** Parses an hour or hour:minute draft as a 24-hour HH:mm value. */
+export function normalizeTimeInput(value: string): string | null {
+  const text = value.trim().replace(/^(\d{1,2})(\d{2})$/, '$1:$2')
+  const match = /^(\d{1,2})(?::(\d{1,2}))?$/.exec(text)
+  if (!match) return null
+  const time = `${match[1].padStart(2, '0')}:${(match[2] ?? '0').padStart(2, '0')}`
+  return timeToMinutes(time) === null ? null : time
+}
+
 /** Live mask for a 'dd/mm/yyyy' text input: keeps digits and inserts the separators. */
 export function maskVnDateInput(raw: string): string {
   const digits = raw.replace(/\D/g, '').slice(0, 8)
   return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/')
-}
-
-/** Live mask for a 24h 'HH:mm' text input. */
-export function maskTimeInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 4)
-  return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits
 }

@@ -7,6 +7,7 @@ import {
 import { PAR_Q_QUESTIONS } from '../types/memberProfile.types'
 
 export interface MemberFilters {
+  pageSize?: number
   search: string
   membershipStatus: string
   classId?: number
@@ -82,7 +83,7 @@ export interface MemberDirectoryItem {
 
 export function listManagedMembers(filters: Partial<MemberFilters>, signal?: AbortSignal) {
   return httpRequest<PagedResult<MemberDirectoryItem>>(
-    '/api/members', { query: { ...filters, pageSize: MANAGEMENT_PAGE_SIZE }, signal },
+    '/api/members', { query: { pageSize: MANAGEMENT_PAGE_SIZE, ...filters }, signal },
   )
 }
 
@@ -110,6 +111,7 @@ export async function loadManagedMemberProfile(id: number, signal: AbortSignal) 
     emergencyContactName: dto.emergencyContactName ?? '',
     emergencyContactPhone: dto.emergencyContactPhone ?? '',
     healthDeclaration,
+    avatarUrl: dto.avatarUrl ?? undefined,
   }
 }
 

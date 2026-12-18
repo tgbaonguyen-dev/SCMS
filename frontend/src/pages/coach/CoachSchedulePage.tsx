@@ -8,6 +8,9 @@ import { ROUTES } from '@/config/routes'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listMyCoachSchedule } from '@/features/scheduling/api/classManagementApi'
+import { CalendarSearchBox } from '@/features/scheduling/components/CalendarSearchBox'
+import { matchesSearch } from '@/features/scheduling/utils/matchesSearch'
+import { SessionListView } from '@/features/scheduling/components/SessionListView'
 import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
 import { MonthCalendar } from '@/features/scheduling/components/MonthCalendar'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
@@ -23,7 +26,7 @@ import {
   todayIsoVn,
 } from '@/utils/date'
 
-type View = 'week' | 'month'
+type View = 'week' | 'month' | 'list'
 
 /** Screen: C01 · Lịch dạy | UC34 */
 export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
@@ -34,11 +37,13 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
   const [view, setView] = useState<View>('week')
   /** Any day of the week or month on screen. */
   const [anchor, setAnchor] = useState(() => todayIsoVn())
+  const [query, setQuery] = useState('')
   const [centerRequested, setCenterRequested] = useState(false)
   const canViewCenter = hasPermission('schedule.view_all')
   const showCenter = canViewCenter && centerRequested
   const today = todayIsoVn()
   const weekStart = startOfWeekIso(anchor)
+  // The list shows the week on screen, like the week calendar.
   const grid = view === 'month' ? monthGridDays(anchor) : undefined
   const fromDate = grid?.[0] ?? weekStart
   const toDate = grid?.[grid.length - 1] ?? addDaysIso(weekStart, 6)
@@ -48,7 +53,7 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
   const { resource, retry } = useManagementQuery(showCenter ? undefined : load)
   const sessions = resource.status === 'ready' ? resource.data : undefined
   // The month grid also draws the days of the neighbouring months; totals cover the period named above.
-  const inPeriod = view === 'week' ? sessions
+  const inPeriod = view !== 'month' ? sessions
     : sessions?.filter((session) => todayIsoVn(new Date(session.startsAt)).startsWith(month))
 
   /** Straight to the session workspace; without attendance rights, to the class instead. */
@@ -60,10 +65,13 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
       : `${ROUTES.COACH.CLASSES}/${session.classId}`)
   }
 
-  const entries = sessions?.map((session) => sessionEntry(session, 'room', { onSelect: () => openSession(session) })) ?? []
-  const step = (direction: 1 | -1) => setAnchor(view === 'week'
-    ? addDaysIso(anchor, 7 * direction)
-    : addMonthsIso(anchor, direction))
+  const searchable = (session: CalendarSession) =>
+    matchesSearch(query, `${session.className} ${session.sportName} ${session.roomName} ${session.coachName}`)
+  const matching = inPeriod?.filter(searchable)
+  const entries = sessions?.filter(searchable).map((session) => sessionEntry(session, 'room', { onSelect: () => openSession(session) })) ?? []
+  const step = (direction: 1 | -1) => setAnchor(view === 'month'
+    ? addMonthsIso(anchor, direction)
+    : addDaysIso(anchor, 7 * direction))
 
   return (
     <CoachPortalLayout activeNav="schedule" title="Lịch Dạy"
@@ -83,23 +91,26 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
             <HolidayNotice from={fromDate} to={toDate} />
             <section
               aria-label="Điều hướng và chế độ xem lịch"
-              className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md"
+              className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md"
             >
-              <CalendarNavigator unit={view === 'week' ? 'Tuần' : 'Tháng'}
-                title={view === 'week'
-                  ? `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`
-                  : `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`}
+              <CalendarNavigator unit={view === 'month' ? 'Tháng' : 'Tuần'}
+                title={view === 'month'
+                  ? `Tháng ${anchor.slice(5, 7)}/${anchor.slice(0, 4)}`
+                  : `${formatDateVn(fromDate)} – ${formatDateVn(toDate)}`}
                 onPrevious={() => step(-1)} onNext={() => step(1)}
                 onCurrent={() => setAnchor(today)} onJump={setAnchor} />
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
                 <ManagementFilters<View> label="Chế độ xem lịch" value={view} onChange={setView}
-                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]} />
+                  options={[{ value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }, { value: 'list', label: 'Danh sách' }]} />
               </div>
+              {view !== 'list' && (
+                <CalendarSearchBox value={query} onChange={setQuery} matched={matching?.length} total={inPeriod?.length} />
+              )}
             </section>
             {resource.status === 'loading' && (
               <div
                 role="status"
-                className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+                className="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-card px-4 py-3 text-sm text-text-muted backdrop-blur-md"
               >
                 <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
                 Đang tải lịch…
@@ -112,12 +123,20 @@ export function CoachSchedulePage({ onNavigate, onLoggedOut }: {
             {inPeriod && !inPeriod.length && (
               <p
                 role="status"
-                className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md"
+                className="rounded-xl border border-border-default bg-bg-card p-6 text-center text-sm text-text-secondary backdrop-blur-md"
               >
                 Bạn chưa có buổi dạy nào trong khoảng này.
               </p>
             )}
-            {sessions && inPeriod && entries.length > 0 && (
+            {view !== 'list' && query.trim() !== '' && inPeriod !== undefined && inPeriod.length > 0 && matching?.length === 0 && (
+              <p role="status" className="rounded-xl border border-border-default bg-bg-card p-6 text-center text-sm text-text-secondary backdrop-blur-md">
+                Không có buổi nào khớp với tìm kiếm.
+              </p>
+            )}
+            {view === 'list' && inPeriod && inPeriod.length > 0 && (
+              <SessionListView sessions={inPeriod} resetKey={fromDate} onSelect={openSession} />
+            )}
+            {sessions && inPeriod && entries.length > 0 && view !== 'list' && (
               view === 'week'
                 ? <WeekCalendar label="Lịch dạy theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
                 : <MonthCalendar label="Lịch dạy theo tháng" monthIso={anchor} todayIso={today} entries={entries} listOnMobile />

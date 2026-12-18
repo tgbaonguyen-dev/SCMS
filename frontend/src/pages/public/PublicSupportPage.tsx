@@ -72,7 +72,7 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
                     <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
                       {topic.tag}
                     </span>
-                    <h2 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
+                    <h2 className="font-sans text-[19px] font-bold leading-[1.3] text-text-primary">
                       {topic.title}
                     </h2>
                     <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
@@ -99,7 +99,7 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
                   <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
                     GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN
                   </span>
-                  <h2 className="font-display text-[22px] font-bold leading-[1.25] uppercase text-text-primary">
+                  <h2 className="font-sans text-[22px] font-bold leading-[1.25] uppercase text-text-primary">
                     CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
                   </h2>
                   <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">

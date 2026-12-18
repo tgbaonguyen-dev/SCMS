@@ -1,3 +1,4 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
 import type { TicketImage } from '@/features/support/types/support.types'
@@ -182,7 +183,7 @@ function TicketCard({
       </div>
 
       <button type="button" aria-expanded={isExpanded} onClick={onToggle} className="cursor-pointer text-left">
-        <h2 className="font-display text-[19px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
+        <h2 className="font-sans text-[19px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
           {ticket.title}
         </h2>
       </button>
@@ -433,7 +434,6 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const totalCount = env.useMockApi
     ? mockMatches.length
     : (listData?.totalCount ?? null)
-  const totalPages = totalCount === null ? null : Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(
@@ -734,28 +734,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </div>
           )}
 
-          {totalPages !== null && (totalPages > 1 || page > 1) && (
-            <nav aria-label="Phân trang phiếu hỗ trợ" className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage(Math.min(page - 1, totalPages))}
-              >
-                Trang trước
-              </Button>
-              <span className="order-first col-span-2 text-center font-sans text-[13px] tabular-nums text-text-secondary sm:order-none">
-                Trang {page} / {totalPages} · {totalCount} phiếu
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                Trang sau
-              </Button>
-            </nav>
+          {totalCount !== null && (
+            <ManagementPagination page={page} pageSize={PAGE_SIZE} totalCount={totalCount} onPage={setPage} />
           )}
         </section>
 
@@ -765,7 +745,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             {/* Locked while sending: success clears the form, so later edits would be lost. */}
             <fieldset disabled={isCreating} className="flex min-w-0 flex-col gap-4">
               <div>
-                <h2 className="font-display text-[20px] font-bold tracking-tight text-text-primary">
+                <h2 className="font-sans text-[20px] font-bold tracking-tight text-text-primary">
                   Tạo phiếu nhanh
                 </h2>
                 <p className="mt-0.5 font-sans text-[12px] text-text-muted">

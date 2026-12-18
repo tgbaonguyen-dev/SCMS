@@ -1,9 +1,13 @@
+import { normalizeSearch } from '@/utils/normalizeSearch'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { dateSort, numberSort, textSort } from '@/features/catalog/sorting'
+import { ListToolbar } from '@/components/management/ListToolbar'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
 import type { SessionAction } from '@/features/catalog/types/closure.types'
-import { useCallback, useState, type FormEvent } from 'react'
+import { useCallback, useId, useState, type FormEvent } from 'react'
 import { Eye, Pencil, Trash2 } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -41,11 +45,52 @@ import type { AffectedSessionDto, HolidayClosureDto } from '@/features/catalog/t
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateVn, todayIsoVn } from '@/utils/date'
+import { addDaysIso, formatDateTimeVn, formatDateVn, todayIsoVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 
-const columns = ['Tên ngày nghỉ lễ', 'Khoảng ngày', 'Buổi bị ảnh hưởng', 'Thao tác']
+const fold = normalizeSearch
+const HOLIDAY_SORTS = [
+  dateSort<HolidayClosureDto>('start-asc', 'Từ ngày: gần nhất', (holiday) => holiday.startDate, 'asc'),
+  dateSort<HolidayClosureDto>('start-desc', 'Từ ngày: xa nhất', (holiday) => holiday.startDate, 'desc'),
+  textSort<HolidayClosureDto>('name-asc', 'Tên A → Z', (holiday) => holiday.name),
+  numberSort<HolidayClosureDto>('affected-desc', 'Nhiều buổi bị ảnh hưởng nhất', (holiday) => holiday.pendingAffectedSessionCount, 'desc'),
+] as const
+
+/** Whole days a holiday covers, both end dates included. */
+function holidayDays(holiday: HolidayClosureDto) {
+  const span = (Date.parse(holiday.endDate) - Date.parse(holiday.startDate)) / 86_400_000
+  return Number.isFinite(span) ? Math.round(span) + 1 : 0
+}
+
+function HolidaySummary({ holiday }: { holiday: HolidayClosureDto }) {
+  const today = todayIsoVn()
+  const timing = holiday.endDate < today
+    ? <StatusDot tone="muted" label="Đã qua" />
+    : holiday.startDate > today
+      ? <StatusDot tone="info" label="Sắp tới" />
+      : <StatusDot tone="warning" label="Đang nghỉ" />
+  const fields = [
+    { label: 'Tên ngày nghỉ lễ', value: holiday.name },
+    { label: 'Thời gian', value: timing },
+    { label: 'Từ ngày', value: formatDateVn(holiday.startDate) },
+    { label: 'Đến ngày', value: formatDateVn(holiday.endDate) },
+    { label: 'Số ngày nghỉ', value: `${holidayDays(holiday)} ngày` },
+    { label: 'Tạo lúc', value: formatDateTimeVn(holiday.createdAt) },
+  ]
+  return (
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-border-default bg-bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+      {fields.map((field) => (
+        <div key={field.label} className="min-w-0">
+          <dt className="text-xs font-medium text-text-muted">{field.label}</dt>
+          <dd className="mt-0.5 break-words text-sm font-semibold tabular-nums text-text-primary">{field.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+const columns = ['Tên ngày nghỉ lễ', 'Từ ngày', 'Đến ngày', 'Buổi bị ảnh hưởng', 'Thao tác']
 
 function currentYearVn(): number {
   return Number(todayIsoVn().slice(0, 4)) || new Date().getFullYear()
@@ -62,9 +107,11 @@ function HolidayClosureFormDialog({
   onClose: () => void
   onSaved: (saved: HolidayClosureDto, isEdit: boolean) => void
 }) {
+  const formId = useId()
   const [name, setName] = useState(holiday?.name ?? '')
-  const [startDate, setStartDate] = useState(holiday?.startDate ?? todayIsoVn())
-  const [endDate, setEndDate] = useState(holiday?.endDate ?? todayIsoVn())
+  const tomorrow = addDaysIso(todayIsoVn(), 1)
+  const [startDate, setStartDate] = useState(holiday?.startDate ?? tomorrow)
+  const [endDate, setEndDate] = useState(holiday?.endDate ?? tomorrow)
   const [validationError, setValidationError] = useState('')
   const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
@@ -144,12 +191,22 @@ function HolidayClosureFormDialog({
 
   return (
     <ManagementDialog
+      size="wide"
       title={holiday ? 'Sửa ngày nghỉ lễ' : 'Thêm ngày nghỉ lễ'}
       onClose={close}
+      footer={
+        <div className="space-y-2">
+          <CatalogWriteError message={error || validationError} />
+          <CatalogFormActions form={formId}
+            pending={pending}
+            blocked={previewing || !name.trim() || !startDate || !endDate || !planComplete(previewSessions, actions, 'holiday')}
+            submitLabel={holiday ? 'Lưu thay đổi' : 'Lưu ngày nghỉ lễ'}
+            onCancel={close}
+          />
+        </div>
+      }
     >
-      <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <CatalogWriteError message={error || validationError} />
-
+      <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <TextField
           data-testid="holiday-name"
           label="Tên ngày nghỉ lễ"
@@ -194,38 +251,20 @@ function HolidayClosureFormDialog({
           </CatalogField>
         </div>
 
-        {/* Step 1: Preview conflicting sessions */}
-        <div className="flex flex-col gap-2 rounded-[8px] border border-white/[0.08] bg-white/[0.03] p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-text-primary">
-              Bước 1 · Kiểm tra buổi học trùng ngày lễ
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={pending}
-              isLoading={previewing}
-              loadingText="Đang kiểm tra…"
-              data-testid="preview-closure" onClick={() => void handlePreview()}
-            >
+        {previewSessions === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-divider pt-4">
+            <p className="text-sm text-text-secondary">Kiểm tra lịch học trước khi lưu.</p>
+            <Button type="button" variant="secondary" disabled={pending}
+              isLoading={previewing} loadingText="Đang kiểm tra…"
+              data-testid="preview-closure" onClick={() => void handlePreview()}>
               Xem trước buổi trùng
             </Button>
           </div>
-          {previewError && (
-            <p role="alert" className="text-xs text-status-danger">
-              {previewError}
-            </p>
-          )}
-          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
-            blocked={{start:Date.parse(startDate+'T00:00:00+07:00'),end:Date.parse(endDate+'T23:59:59+07:00')}} />}
-        </div>
-
-        <CatalogFormActions
-          pending={pending}
-          blocked={previewing || !planComplete(previewSessions, actions, 'holiday')}
-          submitLabel={holiday ? 'Lưu thay đổi' : 'Lưu ngày nghỉ lễ'}
-          onCancel={close}
-        />
+        ) : (
+          <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
+            blocked={{ start: Date.parse(startDate + 'T00:00:00+07:00'), end: Date.parse(endDate + 'T23:59:59+07:00') }} />
+        )}
+        {previewError && <p role="alert" className="text-sm text-status-danger">{previewError}</p>}
       </form>
     </ManagementDialog>
   )
@@ -234,7 +273,10 @@ function HolidayClosureFormDialog({
 export function HolidayClosuresPage() {
   const { showToast } = useToast()
   const baseYear = currentYearVn()
-  const [selectedYear, setSelectedYear] = useState<number | undefined>(baseYear)
+  const [selectedYear, setSelectedYear] = useState<number | undefined>(undefined)
+  const [searchText, setSearchText] = useState('')
+  const [search, setSearch] = useState('')
+  const [sortKey, setSortKey] = useState<string>(HOLIDAY_SORTS[0].key)
   const [editing, setEditing] = useState<{ open: boolean; holiday?: HolidayClosureDto }>({
     open: false,
   })
@@ -251,7 +293,10 @@ export function HolidayClosuresPage() {
     [selectedYear],
   )
   const holidaysQuery = useManagementQuery(loadHolidays)
-  const holidays = holidaysQuery.resource.status === 'ready' ? holidaysQuery.resource.data : undefined
+  const allHolidays = holidaysQuery.resource.status === 'ready' ? holidaysQuery.resource.data : undefined
+  // The API returns every holiday of the year in one response, so filtering by name here is global, not per page.
+  const holidays = allHolidays && [...(search ? allHolidays.filter((h) => fold(h.name).includes(fold(search))) : allHolidays)]
+    .sort((HOLIDAY_SORTS.find((item) => item.key === sortKey) ?? HOLIDAY_SORTS[0]).compare)
 
   const handleSaved = (saved: HolidayClosureDto, isEdit: boolean) => {
     setEditing({ open: false })
@@ -289,10 +334,20 @@ export function HolidayClosuresPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <label className="flex flex-col gap-1 text-xs text-text-secondary">
-          <span>Năm áp dụng</span>
-          <Select
+      <ListToolbar
+          label="Tìm ngày nghỉ lễ"
+          placeholder="Tìm theo tên ngày nghỉ lễ"
+          searchText={searchText}
+          onSearchText={(value) => { setSearchText(value); setSearch(value.trim()) }}
+          onSubmit={(event) => event.preventDefault()}
+          onClear={() => { setSearchText(''); setSearch(''); setSelectedYear(undefined); setSortKey(HOLIDAY_SORTS[0].key) }}
+          sort={{ value: sortKey, options: HOLIDAY_SORTS, onChange: setSortKey }}
+          isFiltered={Boolean(search || selectedYear) || sortKey !== HOLIDAY_SORTS[0].key}
+          resultCount={holidays?.length}
+          instant
+        >
+          <ToolbarField label="Năm">
+<Select
             aria-label="Lọc theo năm"
             className={managementControl}
             value={selectedYear ?? ''}
@@ -307,16 +362,17 @@ export function HolidayClosuresPage() {
               </option>
             ))}
           </Select>
-        </label>
-      </div>
+</ToolbarField>
+        </ListToolbar>
 
       <CatalogWriteError message={write.error} />
 
-      <PaginatedRows key={selectedYear} rows={holidays ?? []}>
-        {(pageRows) => (
+      <PaginatedRows key={`${selectedYear}|${search}|${sortKey}`} rows={holidays ?? []}>
+        {(pageRows, footer) => (
           <ManagementTable
             label="Danh sách ngày nghỉ lễ"
             headers={columns}
+            footer={footer}
             busy={holidaysQuery.resource.status === 'loading'}
           >
             {holidays && holidays.length > 0 ? (
@@ -325,11 +381,8 @@ export function HolidayClosuresPage() {
                   <td className={`${managementCell} whitespace-nowrap`}>
                     <span className="font-semibold text-text-primary">{holiday.name}</span>
                   </td>
-                  <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-                    {holiday.startDate === holiday.endDate
-                      ? formatDateVn(holiday.startDate)
-                      : `${formatDateVn(holiday.startDate)} – ${formatDateVn(holiday.endDate)}`}
-                  </td>
+                  <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(holiday.startDate)}</td>
+                  <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(holiday.endDate)}</td>
                   <td className={`${managementCell} whitespace-nowrap`}>
                     {holiday.pendingAffectedSessionCount > 0 ? (
                       <StatusDot
@@ -344,16 +397,8 @@ export function HolidayClosuresPage() {
                   <td className={`${managementCell} whitespace-nowrap text-right`}>
                     <TableActionGroup>
                       <TableIconAction
-                        label={
-                          holiday.pendingAffectedSessionCount > 0
-                            ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
-                            : 'Buổi ảnh hưởng'
-                        }
-                        aria-label={
-                          holiday.pendingAffectedSessionCount > 0
-                            ? `Xử lý buổi (${holiday.pendingAffectedSessionCount})`
-                            : 'Buổi ảnh hưởng'
-                        }
+                        label={`Chi tiết ngày lễ ${holiday.name}`}
+                        aria-label={`Chi tiết ngày lễ ${holiday.name}`}
                         tone={holiday.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
                         icon={<Eye className="h-4 w-4" aria-hidden="true" />}
                         onClick={() => setResolving(holiday)}
@@ -383,11 +428,13 @@ export function HolidayClosuresPage() {
                 unavailable="Danh sách ngày nghỉ lễ chưa khả dụng."
                 onRetry={holidaysQuery.retry}
                 empty={
-                  selectedYear
-                    ? `Chưa có ngày nghỉ lễ nào trong năm ${selectedYear}.`
-                    : 'Chưa có ngày nghỉ lễ nào.'
+                  search
+                    ? `Không có ngày nghỉ lễ nào khớp “${search}”.`
+                    : selectedYear
+                      ? `Chưa có ngày nghỉ lễ nào trong năm ${selectedYear}.`
+                      : 'Chưa có ngày nghỉ lễ nào.'
                 }
-                onClear={selectedYear ? () => setSelectedYear(undefined) : undefined}
+                onClear={selectedYear || search ? () => { setSearchText(''); setSearch(''); setSelectedYear(undefined) } : undefined}
               />
             )}
           </ManagementTable>
@@ -406,8 +453,8 @@ export function HolidayClosuresPage() {
         <AffectedSessionsDialog
           kind="holiday"
           closureId={resolving.id}
-          title={`Xử lý buổi bị ảnh hưởng · ${resolving.name}`}
-          subtitle={`Khoảng nghỉ lễ: ${formatDateVn(resolving.startDate)} – ${formatDateVn(resolving.endDate)}. Dời xuống cuối khóa, dời sang ngày khác hoặc hủy từng buổi trùng lịch.`}
+          title={`Chi tiết ngày nghỉ lễ · ${resolving.name}`}
+          summary={<HolidaySummary holiday={resolving} />}
           rooms={rooms}
           onClose={() => setResolving(null)}
           onResolved={holidaysQuery.retry}

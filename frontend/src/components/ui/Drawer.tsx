@@ -71,7 +71,7 @@ export function Drawer({
                     {eyebrow}
                   </p>
                 )}
-                <BaseDrawer.Title className="font-display text-[22px] font-bold uppercase leading-[1.2] text-text-primary">
+                <BaseDrawer.Title className="font-sans text-[22px] font-bold uppercase leading-[1.2] text-text-primary">
                   {title}
                 </BaseDrawer.Title>
                 {description && (

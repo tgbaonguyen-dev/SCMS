@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/Button'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -94,13 +96,9 @@ export function SlotPicker({
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b0d12] px-3.5 py-2.5 text-xs text-rose-300">
         <span>Không tải được lịch trống của phòng.</span>
-        <button
-          type="button"
-          onClick={retry}
-          className="cursor-pointer rounded border border-white/[0.14] px-2.5 py-1 font-medium text-text-primary transition-colors hover:border-white/[0.28]"
-        >
+        <Button size="sm" variant="secondary" onClick={retry}>
           Thử lại
-        </button>
+        </Button>
       </div>
     )
   }
@@ -215,7 +213,7 @@ export function SlotPicker({
         </div>
       </div>
 
-      <PaginatedRows rows={rooms} hideSinglePage>
+      <PaginatedRows fixedPageSize={MANAGEMENT_PAGE_SIZE} rows={rooms}>
         {(pageRows) => (
           <div data-testid="slot-grid" className="max-h-72 overflow-x-auto">
             <div className="min-w-[500px] select-none divide-y divide-white/[0.06]">

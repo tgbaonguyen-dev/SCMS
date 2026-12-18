@@ -1,6 +1,11 @@
 import type { PagedResult } from '@/types/api.types'
-import { accountStatuses, managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
-import { useCallback, useState, type FormEvent } from 'react'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { StatusFilter } from '@/components/management/StatusFilter'
+import { dateSort, textSort } from '@/features/catalog/sorting'
+import { accountStatuses, managementCell, managementRow } from '@/components/management/managementPresentation'
+import { useState } from 'react'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
 import { CoachProfileDialog } from './CoachProfileDialog'
 import { ContactRound, KeyRound, Lock, Pencil, Unlock } from 'lucide-react'
 import { AccountActionDialog, type AccountAction } from '@/components/management/AccountActionDialog'
@@ -28,9 +33,7 @@ import {
 } from '@/features/admin/api/staffManagementApi'
 import { CoachUpcomingSessions } from '@/features/admin/components/CoachUpcomingSessions'
 import { StaffFormDialog } from '@/features/admin/components/StaffFormDialog'
-import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useAuth } from '@/hooks/useAuth'
-import { Select } from '@/components/ui/Select'
 
 const roleFilters: { value: StaffFilters['roleCode']; label: string }[] = [
   { value: '', label: 'Tất cả nhân sự' },
@@ -38,39 +41,33 @@ const roleFilters: { value: StaffFilters['roleCode']; label: string }[] = [
   { value: 'RECEPTIONIST', label: STAFF_ROLES.RECEPTIONIST },
   { value: 'MANAGER', label: STAFF_ROLES.MANAGER },
 ]
-const initialFilters: StaffFilters = { roleCode: '', status: '', search: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Vai trò', 'Trạng thái', 'Thao tác']
+const initialFilters: Omit<StaffFilters, 'search' | 'page'> = { roleCode: '', status: '' }
+const columns = ['Họ và tên', 'Email', 'Số điện thoại', 'Vai trò', 'Trạng thái', 'Thao tác']
+
+
+const STAFF_LOCAL = {
+  searchText: (staff: StaffDirectoryEntry) => `${staff.fullName} ${staff.email} ${staff.phone ?? ''}`,
+  sorts: [
+    textSort<StaffDirectoryEntry>('name-asc', 'Tên A → Z', (staff) => staff.fullName),
+    textSort<StaffDirectoryEntry>('name-desc', 'Tên Z → A', (staff) => staff.fullName, 'desc'),
+    textSort<StaffDirectoryEntry>('email-asc', 'Email A → Z', (staff) => staff.email),
+    textSort<StaffDirectoryEntry>('role-asc', 'Vai trò A → Z', (staff) => STAFF_ROLES[staff.roleCode] ?? staff.roleCode),
+    dateSort<StaffDirectoryEntry>('newest', 'Mới thêm gần đây', (staff) => staff.createdAt),
+  ],
+}
 
 export function StaffManagementPage({
   loadStaff = listManagedStaff,
 }: { loadStaff?: (filters: StaffFilters, signal: AbortSignal) => Promise<PagedResult<StaffDirectoryEntry>> }) {
   const { session } = useAuth()
-  const [filters, setFilters] = useState(initialFilters)
-  const [search, setSearch] = useState('')
+  const list = useCatalogList(loadStaff, initialFilters, STAFF_LOCAL)
+  const { query: filters, resource, data, reload: retry, setFilter, clear: clearFilters } = list
   const [coachId, setCoachId] = useState<number>()
   const [form, setForm] = useState<{ staff?: StaffDirectoryEntry }>()
   const [accountAction, setAccountAction] = useState<{ staff: StaffDirectoryEntry; action: AccountAction }>()
   const [tempPasswordInfo, setTempPasswordInfo] = useState<{ staffName: string; email: string; password: string }>()
   const [copied, setCopied] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
-
-  const load = useCallback((signal: AbortSignal) => loadStaff(filters, signal), [filters, loadStaff])
-  const { resource, retry } = useManagementQuery(load)
-  const data = resource.status === 'ready' ? resource.data : undefined
-
-  function setFilter(filter: Partial<StaffFilters>) {
-    setFilters((previous) => ({ ...previous, ...filter, page: 1 }))
-  }
-
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setFilter({ search: search.trim() })
-  }
-
-  function clearFilters() {
-    setSearch('')
-    setFilters(initialFilters)
-  }
 
   async function handleAccountActionConfirm(reason: string) {
     if (!accountAction) return
@@ -110,28 +107,22 @@ export function StaffManagementPage({
       {feedback && (
         <InlineBanner variant="success" title="Thành công" description={feedback} />
       )}
-      <section className="flex flex-col gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <ManagementFilters label="Vai trò nhân sự" options={roleFilters} value={filters.roleCode} onChange={(roleCode) => setFilter({ roleCode })} />
-        <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
-          <form onSubmit={submitSearch} className="flex min-w-0 grow basis-[300px] gap-2">
-            <input type="search" aria-label="Tìm nhân sự" placeholder="Tìm theo họ tên, email hoặc SĐT…" className={`${managementControl} w-full`} value={search} onChange={(event) => setSearch(event.target.value)} />
-            <Button variant="secondary" type="submit">Tìm</Button>
-          </form>
-          <Select aria-label="Trạng thái nhân sự" className={managementControl} value={filters.status} onChange={(event) => setFilter({ status: event.target.value })}>
-            {accountStatuses.filter(({ value }) => value !== 'PENDING_ACTIVATION').map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-          <Button variant="ghost" onClick={clearFilters}>Xóa bộ lọc</Button>
-        </div>
-      </section>
-      <ManagementTable label="Danh sách nhân sự" headers={columns} busy={resource.status === 'loading'}
-        footer={<ManagementPagination page={filters.page} totalCount={data?.totalCount} onPage={(page) => setFilters((previous) => ({ ...previous, page }))} />}>
+      <ListToolbar label="Tìm nhân sự" placeholder="Tìm theo họ tên, email hoặc SĐT…"
+        searchText={list.searchText} onSearchText={list.setSearchText} onSubmit={list.submitSearch} onClear={clearFilters}
+        sort={list.toolbarSort} isFiltered={list.isFiltered} resultCount={data?.totalCount} instant>
+        <ToolbarField label="Vai trò">
+          <ManagementFilters label="Vai trò nhân sự" options={roleFilters} value={filters.roleCode} onChange={(roleCode) => setFilter({ roleCode })} />
+        </ToolbarField>
+        <StatusFilter label="Trạng thái nhân sự" value={filters.status} onChange={(status) => setFilter({ status })}
+          options={accountStatuses.filter(({ value }) => value !== 'PENDING_ACTIVATION')} />
+      </ListToolbar>
+      <ManagementTable label="Danh sách nhân sự" stickyActions headers={columns} busy={resource.status === 'loading'}
+        footer={<ManagementPagination page={filters.page} pageSize={filters.pageSize} totalCount={data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {data?.items.length ? data.items.map((staff) => (
           <tr key={staff.id} className={managementRow}>
-            <td className={`${managementCell} whitespace-nowrap`}>
-              <span className="block font-semibold text-text-primary">{staff.fullName}</span>
-              {staff.phone && <span className="block text-xs tabular-nums text-text-muted">{staff.phone}</span>}
-            </td>
+            <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{staff.fullName}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{staff.email}</td>
+            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{staff.phone || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{STAFF_ROLES[staff.roleCode]}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={staff.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
@@ -223,10 +214,10 @@ export function StaffManagementPage({
             />
             <dl className="grid gap-3 rounded-[8px] border border-white/[0.08] bg-[#111116] p-4 text-sm">
               <div><dt className="text-text-muted">Nhân sự</dt><dd className="font-semibold text-text-primary">{tempPasswordInfo.staffName}</dd></div>
-              <div><dt className="text-text-muted">Email đăng nhập</dt><dd className="font-mono text-text-primary">{tempPasswordInfo.email}</dd></div>
+              <div><dt className="text-text-muted">Email đăng nhập</dt><dd className="font-sans text-text-primary">{tempPasswordInfo.email}</dd></div>
               <div>
                 <dt className="text-text-muted">Mật khẩu tạm</dt>
-                <dd className="mt-1 flex items-center justify-between gap-3 rounded-[6px] border border-brand-orange/30 bg-[#0a0a0d] px-3 py-2 font-mono text-base font-bold tracking-wider tabular-nums text-brand-orange">
+                <dd className="mt-1 flex items-center justify-between gap-3 rounded-[6px] border border-brand-orange/30 bg-[#0a0a0d] px-3 py-2 font-sans text-base font-bold tracking-wider tabular-nums text-brand-orange">
                   <span data-testid="staff-temporary-password">{tempPasswordInfo.password}</span>
                   <Button variant="secondary" onClick={() => copyPassword(tempPasswordInfo.password)}>
                     {copied ? 'Đã sao chép' : 'Sao chép'}

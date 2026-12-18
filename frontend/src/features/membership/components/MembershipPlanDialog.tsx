@@ -76,20 +76,22 @@ function PlanForm({
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
-      <TextField label="Tên gói" required maxLength={150} autoFocus disabled={busy} value={name}
+      <TextField label="Tên gói" required maxLength={150} autoFocus placeholder="Ví dụ: Gói 1 tháng" disabled={busy} value={name}
         error={errors.name} onChange={(event) => setName(event.target.value)} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label="Giá (VND)" required inputMode="numeric" pattern="[0-9]*[1-9][0-9]*" disabled={busy} value={price}
+        <TextField label="Giá (VND)" required inputMode="numeric" placeholder="Ví dụ: 500000"
+          rightAdornment={<span className="text-sm text-text-muted">₫</span>} pattern="[0-9]*[1-9][0-9]*" disabled={busy} value={price}
           error={errors.price ?? (plan && !Number.isSafeInteger(plan.price) && !price
             ? 'Giá hiện tại vượt phạm vi số nguyên chính xác của trình duyệt. Nhập giá mới để lưu.'
             : undefined)}
           onChange={(event) => setPrice(event.target.value)} />
-        <TextField label="Thời hạn (ngày)" required inputMode="numeric" disabled={busy} value={duration}
+        <TextField label="Thời hạn (ngày)" required inputMode="numeric" placeholder="Ví dụ: 30"
+          rightAdornment={<span className="text-sm text-text-muted">ngày</span>} disabled={busy} value={duration}
           error={errors.duration} onChange={(event) => setDuration(event.target.value)} />
       </div>
       <div className="grid gap-2">
-        <label htmlFor={descriptionId} className="text-sm">Mô tả</label>
-        <textarea id={descriptionId} rows={4} maxLength={2000} className={managementControl}
+        <label htmlFor={descriptionId} className="font-sans text-[13px] font-medium text-text-primary">Mô tả</label>
+        <textarea id={descriptionId} rows={4} placeholder="Mô tả ngắn về quyền lợi của gói (không bắt buộc)" maxLength={2000} className={managementControl}
           disabled={busy} value={description} aria-invalid={Boolean(errors.description)}
           aria-describedby={errors.description ? `${descriptionId}-error` : undefined}
           onChange={(event) => setDescription(event.target.value)} />
@@ -161,7 +163,7 @@ export function MembershipPlanDialog({
   }
 
   return (
-    <ManagementDialog title={title} compact={action.kind === 'sale' || action.kind === 'delete'} onClose={close}>
+    <ManagementDialog title={title} size={action.kind === 'sale' || action.kind === 'delete' ? 'compact' : 'standard'} onClose={close}>
       <div className="space-y-4" aria-busy={busy}>
         {error && <InlineBanner variant="error" title="Không thể lưu thay đổi" description={error} />}
         {action.kind === 'create' && <PlanForm busy={busy} onClose={close} onSave={save} />}

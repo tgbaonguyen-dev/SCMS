@@ -4,8 +4,10 @@ import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
 
 /** Previous / current / next period and "go to date", shared by the staff calendars. */
-export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, onJump }: {
-  unit: 'Tuần' | 'Tháng'
+export function CalendarNavigator({ unit, title, currentLabel, onPrevious, onNext, onCurrent, onJump }: {
+  unit: 'Ngày' | 'Tuần' | 'Tháng'
+  /** Text of the "back to now" button. Defaults to "{unit} này". */
+  currentLabel?: string
   title: string
   onPrevious: () => void
   onNext: () => void
@@ -27,7 +29,7 @@ export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, 
         <Button variant="secondary" className="px-3 py-2.5" onClick={onPrevious}>{unit} trước</Button>
         <p role="status" className="text-sm font-semibold text-text-primary max-sm:order-first max-sm:w-full">{title}</p>
         <Button variant="secondary" className="px-3 py-2.5" onClick={onNext}>{unit} sau</Button>
-        <Button variant="ghost" className="px-3 py-2.5" onClick={onCurrent}>{unit} này</Button>
+        <Button variant="ghost" className="px-3 py-2.5" onClick={onCurrent}>{currentLabel ?? `${unit} này`}</Button>
       </div>
       <form onSubmit={submit} className="flex items-center gap-2">
         <DatePicker aria-label="Đi tới ngày" aria-invalid={invalid}

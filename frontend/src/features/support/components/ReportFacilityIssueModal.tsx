@@ -121,14 +121,10 @@ function FacilityReportForm({
   }
 
   return (
-    <ManagementDialog title="Báo hỏng thiết bị" onClose={close} compact>
+    <ManagementDialog title="Báo hỏng thiết bị" onClose={close} size="standard">
       <form className="space-y-4" onSubmit={(event) => void submit(event)} aria-busy={submitting}>
-        <p className="text-[13px] text-text-muted">
-          <span className="text-brand-orange">*</span> Thông tin bắt buộc · Phiếu sẽ chuyển thẳng cho
-          Lễ tân và Quản lý.
-        </p>
         <div className="grid gap-2">
-          <label className="text-sm" htmlFor={`${id}-room`}>Phòng tập *</label>
+          <label className="text-sm" htmlFor={`${id}-room`}>Phòng tập <span className="text-brand-orange">*</span></label>
           <Select id={`${id}-room`} className={managementControl} required value={roomId}
             disabled={submitting || rooms.length === 0} onChange={(event) => {
               setRoomId(event.target.value)
@@ -146,7 +142,7 @@ function FacilityReportForm({
           <InlineBanner variant="error" title="Không tải được danh sách phòng" description={roomsQuery.resource.message}
             actionLabel="Thử lại" onAction={roomsQuery.retry} />}
         <div className="grid gap-2">
-          <label className="text-sm" htmlFor={`${id}-equipment`}>Thiết bị gặp sự cố *</label>
+          <label className="text-sm" htmlFor={`${id}-equipment`}>Thiết bị gặp sự cố <span className="text-brand-orange">*</span></label>
           <Select id={`${id}-equipment`} className={managementControl} required
             value={equipmentId} disabled={submitting || !room?.equipments.length}
             onChange={(event) => setEquipmentId(event.target.value)}>
@@ -166,7 +162,7 @@ function FacilityReportForm({
         )}
         <div className="grid gap-2">
           <label className="text-sm" htmlFor={`${id}-description`}>
-            Mô tả tình trạng hư hỏng * ({description.length}/{CONTENT_MAX_LENGTH})
+            Mô tả tình trạng hư hỏng <span className="text-brand-orange">*</span> ({description.length}/{CONTENT_MAX_LENGTH})
           </label>
           <textarea id={`${id}-description`} className={managementControl} required disabled={submitting} rows={4}
             maxLength={CONTENT_MAX_LENGTH} value={description} onChange={(event) => setDescription(event.target.value)} />

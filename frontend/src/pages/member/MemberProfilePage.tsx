@@ -295,7 +295,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         className="flex flex-col justify-between gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md lg:flex-row lg:items-center"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.12] bg-[#0b0d12] font-display text-[26px] font-bold text-brand-orange">
+          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.12] bg-[#0b0d12] font-sans text-[26px] font-bold text-brand-orange">
             {avatarUrl ? (
               <img
                 src={resolveUploadedImageUrl(avatarUrl)}
@@ -329,7 +329,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               </p>
             )}
 
-            <h2 className="font-display text-[22px] font-bold text-text-primary">
+            <h2 className="font-sans text-[22px] font-bold text-text-primary">
               {profile.fullName}
             </h2>
           </div>
@@ -634,7 +634,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-brand-orange uppercase">
               Email định danh
             </h3>
-            <p className="font-display text-[20px] leading-[1.25] font-bold break-all text-text-primary">
+            <p className="font-sans text-[20px] leading-[1.25] font-bold break-all text-text-primary">
               {profile.email}
             </p>
             <p className="font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">

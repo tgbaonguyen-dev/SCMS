@@ -1,4 +1,4 @@
-import { filterPanel, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { BillingFilters } from '@/features/payments/components/BillingFilters'
 import {
   ManagementPagination,
@@ -6,10 +6,10 @@ import {
   TableActionGroup,
   TableIconAction,
 } from '@/components/management/ManagementTable'
-import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Banknote } from 'lucide-react'
+import { Banknote, Eye } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -32,7 +32,6 @@ import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { Select } from '@/components/ui/Select'
 import { todayIsoVn } from '@/utils/date'
 
 export interface ReceptionNeedsActionPageProps {
@@ -139,8 +138,8 @@ export function ReceptionNeedsActionPage({
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const codeLabel = items.some(item => item.referenceCode.startsWith('Đăng ký #')) ? 'Mã đơn / đăng ký' : 'Mã đơn'
   const queueHeaders = [
-    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại', 'Nội dung']), 'Học viên',
-    'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do', ...(canRecordRefund ? ['Thao tác'] : []),
+    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại']), 'Học viên',
+    'Phải thu', 'Đã nhận', 'Chênh lệch', { label: 'Thao tác', align: 'right' as const },
   ]
   const [page, setPage] = useState(1)
   const [queueRevision, setQueueRevision] = useState(0)
@@ -293,9 +292,10 @@ export function ReceptionNeedsActionPage({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className={filterPanel}
         >
-          <section className="flex flex-wrap items-center justify-between gap-[12px]">
+          <BillingFilters
+            tabs={
+          <div className="flex flex-wrap items-center justify-between gap-[12px]">
             <div className={filterTabs}>
               {TYPE_FILTERS.map((chip) => {
                 const active = typeFilter === chip.id
@@ -315,9 +315,9 @@ export function ReceptionNeedsActionPage({
             <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
               Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ đối soát
             </span>
-          </section>
-
-          <BillingFilters
+          </div>
+            }
+            sort={{ value: sortKey, options: NEEDS_ACTION_SORT_OPTIONS, onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) } }}
             label="Tìm mục đối soát"
             placeholder="Mã đơn, học viên, email, SĐT, lý do"
             maxLength={100}
@@ -326,26 +326,7 @@ export function ReceptionNeedsActionPage({
             onSubmit={handleSearchSubmit}
             hasFilters={hasActiveFilters}
             onReset={handleResetFilters}
-          >
-            <label className="grid gap-1.5 text-xs text-text-secondary">
-              Sắp xếp
-              <Select
-                aria-label="Sắp xếp hàng đợi đối soát"
-                value={sortKey}
-                onChange={(e) => {
-                  setSortKey(e.target.value as NeedsActionSortKey)
-                  setPage(1)
-                }}
-                className={`${managementControl} min-w-[200px]`}
-              >
-                {NEEDS_ACTION_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </BillingFilters>
+          />
         </motion.div>
 
         {errorMsg && !refundTarget && <InlineBanner variant="error" title="Không thể xử lý" description={errorMsg} />}
@@ -394,23 +375,15 @@ export function ReceptionNeedsActionPage({
                         </button>
                       ) : item.referenceCode}
                     </th>
-                    {!isReception && (
-                      <>
-                        <td className={managementCell}>{getTypeLabel(item.type)}</td>
-                        <td className={managementCell}>{item.targetName}</td>
-                      </>
-                    )}
-                    <td className={`${managementCell} whitespace-nowrap text-text-primary`}>
-                      {item.memberName}
-                      {!isReception && <span className="block text-xs">{item.memberCode}</span>}
-                    </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-medium tabular-nums text-text-primary`}>
+                    {!isReception && <td className={`${managementCell} whitespace-nowrap`}>{getTypeLabel(item.type)}</td>}
+                    <td className={`${managementCell} whitespace-nowrap text-text-primary`}>{item.memberName}</td>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {item.expectedAmount != null ? formatVnd(item.expectedAmount) : '—'}
                     </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {formatVnd(item.receivedAmount)}
                     </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {item.type === 'NEEDS_ACTION' &&
                         item.expectedAmount != null &&
                         item.expectedAmount !== item.receivedAmount ? (
@@ -422,12 +395,15 @@ export function ReceptionNeedsActionPage({
                         <span>—</span>
                       )}
                     </td>
-                    <td className={`${managementCell} min-w-[200px] text-[13px] text-text-primary`}>
-                      {formatNeedsActionReason(item.reason)}
-                    </td>
-                    {canRecordRefund && (
-                      <td className={`${managementCell} whitespace-nowrap text-right`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right`}>
                         <TableActionGroup>
+                          <TableIconAction
+                            label={`Chi tiết đối soát ${item.referenceCode}`}
+                            aria-label={`Chi tiết đối soát ${item.referenceCode}`}
+                            icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => setDetail(item)}
+                          />
+                          {canRecordRefund && (
                           <TableIconAction
                             label="Ghi nhận đã hoàn tiền"
                             aria-label="Ghi nhận đã hoàn tiền"
@@ -442,9 +418,9 @@ export function ReceptionNeedsActionPage({
                               setErrorMsg(null)
                             }}
                           />
+                          )}
                         </TableActionGroup>
                       </td>
-                    )}
                   </tr>
                 )
               })
@@ -467,6 +443,8 @@ export function ReceptionNeedsActionPage({
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 text-[13px] leading-5">
               <dt className="text-text-muted">Học viên</dt><dd>{detail.memberName}</dd>
               <dt className="text-text-muted">Email</dt><dd className="wrap-anywhere">{detail.memberCode}</dd>
+              <dt className="text-text-muted">Phải thu</dt><dd className="tabular-nums">{detail.expectedAmount != null ? formatVnd(detail.expectedAmount) : '—'}</dd>
+              <dt className="text-text-muted">Đã nhận</dt><dd className="tabular-nums">{formatVnd(detail.receivedAmount)}</dd>
               <dt className="text-text-muted">Nội dung</dt><dd>{detail.targetName}</dd>
               <dt className="text-text-muted">Phân loại</dt><dd>{getTypeLabel(detail.type)}</dd>
               <dt className="text-text-muted">Lý do</dt><dd>{formatNeedsActionReason(detail.reason)}</dd>
@@ -489,7 +467,7 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Số tiền đã hoàn (₫) *
+                  Số tiền đã hoàn (₫) <span className="text-brand-orange">*</span>
                 </span>
                 <input
                   type="text"
@@ -504,7 +482,7 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Ngày chuyển tiền hoàn *
+                  Ngày chuyển tiền hoàn <span className="text-brand-orange">*</span>
                 </span>
                 <DatePicker
                   required
@@ -517,7 +495,7 @@ export function ReceptionNeedsActionPage({
               </label>
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Mã tham chiếu giao dịch hoàn tiền *
+                  Mã tham chiếu giao dịch hoàn tiền <span className="text-brand-orange">*</span>
                 </span>
                 <input
                   type="text"

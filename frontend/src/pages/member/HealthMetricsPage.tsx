@@ -1,5 +1,6 @@
 import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -345,6 +346,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
   const [dateRange, setDateRange] = useState<DateRangeKey>('all')
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [viewingNote, setViewingNote] = useState<string | null>(null)
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
   const [form, setForm] = useState<MeasurementFormState>(() =>
     createEmptyForm(env.useMockApi ? INITIAL_MEASUREMENTS[0]?.heightCm : undefined),
@@ -797,7 +799,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             <span className={`font-sans text-[11px] font-semibold tracking-[0.06em] uppercase ${highlight ? 'text-brand-orange' : 'text-text-muted'}`}>
               {label}
             </span>
-            <p className={`whitespace-nowrap font-display text-[28px] font-bold tabular-nums ${highlight ? 'text-brand-orange' : 'text-text-primary'}`}>
+            <p className={`whitespace-nowrap font-sans text-[28px] font-bold tabular-nums ${highlight ? 'text-brand-orange' : 'text-text-primary'}`}>
               {value !== undefined ? <AnimatedNumber value={value} decimals={decimals} suffix={suffix} /> : '—'}
             </p>
           </div>
@@ -988,7 +990,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
                 Nhập ít nhất một chỉ số
               </span>
-              <h2 className="mt-0.5 font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="mt-0.5 font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 {editingRecordId ? 'Chỉnh sửa lần đo (trong 24h)' : 'Ghi nhận lần đo mới'}
               </h2>
             </div>
@@ -1245,7 +1247,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       {/* Measurement History Table (UC50) */}
       <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Lịch sử các lần đo ({sortedRecords.length})
           </h2>
           <span className="font-sans text-[12px] text-text-muted">
@@ -1346,10 +1348,13 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                               className="min-w-36 max-w-40 whitespace-normal wrap-anywhere text-right text-text-secondary"
                             >
                               {note && note.length > 48 ? (
-                                <details>
-                                  <summary className="cursor-pointer">Xem ghi chú</summary>
-                                  <p className="mt-2 text-left">{note}</p>
-                                </details>
+                                <button
+                                  type="button"
+                                  className="cursor-pointer text-brand-orange underline underline-offset-4"
+                                  onClick={() => setViewingNote(note)}
+                                >
+                                  Xem ghi chú
+                                </button>
                               ) : note ?? '—'}
                             </td>
                           )
@@ -1405,6 +1410,12 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         onConfirm={handleConfirmDelete}
         onCancel={() => setRecordToDelete(null)}
       />
+
+      {viewingNote !== null && (
+        <ManagementDialog size="compact" title="Ghi chú lần đo" onClose={() => setViewingNote(null)}>
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-text-primary">{viewingNote}</p>
+        </ManagementDialog>
+      )}
     </MemberPortalLayout>
   )
 }

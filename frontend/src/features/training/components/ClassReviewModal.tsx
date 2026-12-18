@@ -52,7 +52,7 @@ function StarRow({
               disabled={disabled}
               onClick={() => onChange(star)}
               aria-label={`${label}: ${star} sao`}
-              className={`flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-[4px] border font-display text-[20px] transition-colors disabled:cursor-default ${
+              className={`flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-[4px] border font-sans text-[20px] transition-colors disabled:cursor-default ${
                 active
                   ? 'border-brand-orange bg-brand-orange text-text-inverse font-semibold'
                   : 'border-border-subtle bg-[#151413] text-text-muted hover:border-border-strong hover:text-text-secondary'

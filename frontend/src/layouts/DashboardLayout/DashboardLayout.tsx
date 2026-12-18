@@ -68,7 +68,7 @@ function getItemIcon(label: string): ReactNode {
   if (key.includes('phân quyền') || key.includes('điểm danh')) {
     return <ShieldCheck className={cls} aria-hidden="true" />
   }
-  if (key.includes('gói') || key.includes('hỗ trợ')) return <Ticket className={cls} aria-hidden="true" />
+  if (key.includes('gói') || key.includes('hỗ trợ') || key.includes('phiếu')) return <Ticket className={cls} aria-hidden="true" />
   if (key.includes('môn học') || key.includes('sức khỏe')) {
     return <Dumbbell className={cls} aria-hidden="true" />
   }

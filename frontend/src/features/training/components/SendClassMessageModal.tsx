@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Search } from 'lucide-react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { Button } from '@/components/ui/Button'
@@ -9,6 +10,7 @@ import {
 import type { BackendCoachMessageDto } from '@/features/training/api/trainingApi'
 import { useToast } from '@/hooks/useToast'
 import { todayIso } from '@/utils/date'
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { Checkbox } from '@/components/ui/Checkbox'
 
@@ -54,6 +56,7 @@ export function SendClassMessageModal({
   const [selectedMemberIds, setSelectedMemberIds] = useState<number[]>(
     defaultMemberId ? [defaultMemberId] : [],
   )
+  const [memberQuery, setMemberQuery] = useState('')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [isHomework, setIsHomework] = useState(homeworkAllowed ? defaultIsHomework : false)
@@ -102,8 +105,8 @@ export function SendClassMessageModal({
   }
 
   /** Step 1: validate and ask for confirmation; nothing is sent yet. */
-  const handleReview = (event: FormEvent) => {
-    event.preventDefault()
+  const handleReview = (event?: FormEvent) => {
+    event?.preventDefault()
     if (stage === 'confirm') return
     const problem = validate()
     setErrorMsg(problem)
@@ -149,191 +152,278 @@ export function SendClassMessageModal({
     }
   }
 
+  const formId = 'send-class-message-form'
+  const isConfirm = stage === 'confirm'
+  const showMemberSearch = enrolledRoster.length > 6
+  const visibleRoster = useMemo(() => {
+    const needle = normalizeSearch(memberQuery)
+    if (!needle) return enrolledRoster
+    return enrolledRoster.filter((m) =>
+      normalizeSearch(`${m.memberName} ${m.memberCode ?? `HV-${m.memberId}`}`).includes(needle),
+    )
+  }, [enrolledRoster, memberQuery])
+  const selectedMember = enrolledRoster.find((m) => selectedMemberIds.includes(m.memberId))
+
+  const scopeOptions: { value: 'CLASS' | 'MEMBER'; label: string; testId?: string }[] = [
+    { value: 'CLASS', label: `Cả lớp (${enrolledRoster.length} học viên)` },
+    { value: 'MEMBER', label: 'Một học viên', testId: 'message-single-member' },
+  ]
+
+  const footer = (
+    <div className="flex flex-wrap items-center justify-between gap-[10px]">
+      <p className="font-sans text-[12px] text-text-muted">
+        {isConfirm ? 'Sau khi gửi không thể thu hồi hay chỉnh sửa.' : 'Chưa gửi gì cho đến khi bạn xác nhận.'}
+      </p>
+      <div className="flex flex-wrap justify-end gap-[8px]">
+        <Button type="button" variant="ghost" disabled={isSubmitting} onClick={onClose}>
+          Hủy
+        </Button>
+        {isConfirm ? (
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isSubmitting}
+              onClick={() => setStage('edit')}
+            >
+              Quay lại sửa
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              isLoading={isSubmitting}
+              loadingText="ĐANG GỬI..."
+              onClick={() => {
+                void handleSubmit()
+              }}
+            >
+              XÁC NHẬN GỬI
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant="primary"
+            disabled={enrolledRoster.length === 0}
+            onClick={() => handleReview()}
+          >
+            XEM LẠI VÀ GỬI
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+
   return (
     <ManagementDialog
+      size="standard"
       title={`Gửi thông báo / BTVN — ${className}`}
+      description="Học viên nhận tin ngay trong ứng dụng. Không có chức năng nộp bài hay chấm điểm."
+      footer={footer}
       onClose={() => {
         if (!submittingRef.current) onClose()
       }}
     >
-      <form noValidate onSubmit={handleReview} className="flex flex-col gap-[16px]">
-        <p className="font-sans text-[13px] text-text-muted">
-          <span className="text-brand-orange">*</span> Thông tin bắt buộc · Không có chức năng nộp bài
-          hay chấm điểm.
-        </p>
-
+      <form
+        id={formId}
+        noValidate
+        onSubmit={handleReview}
+        className="flex flex-col gap-[20px]"
+      >
         {errorMsg && <InlineBanner variant="error" title="Không gửi được" description={errorMsg} />}
 
         {/* Recipient scope */}
-        <div className="flex flex-col gap-[8px]">
-          <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
-            Đối tượng nhận *
-          </span>
-          <div className="grid grid-cols-2 gap-[8px]">
-            <button
-              type="button"
-              onClick={() => setRecipientScope('CLASS')}
-              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                recipientScope === 'CLASS'
-                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                  : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              Cả lớp ({enrolledRoster.length} HV)
-            </button>
-            <button
-              type="button"
-              data-testid="message-single-member"
-              onClick={() => setRecipientScope('MEMBER')}
-              className={`cursor-pointer rounded-[6px] border px-[12px] py-[8px] font-sans text-[13px] font-semibold transition-colors ${
-                recipientScope === 'MEMBER'
-                  ? 'border-brand-orange bg-brand-orange text-text-inverse'
-                  : 'border-border-default bg-bg-elevated text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              Chọn một học viên ({selectedMemberIds.length})
-            </button>
+        <fieldset className="flex flex-col gap-[8px]">
+          <legend className="mb-[8px] font-sans text-[13px] font-semibold text-text-primary">
+            Gửi tới <span className="text-brand-orange">*</span>
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label="Đối tượng nhận"
+            className="grid grid-cols-2 gap-[4px] rounded-[10px] border border-border-default bg-bg-surface p-[4px]"
+          >
+            {scopeOptions.map((option) => {
+              const active = recipientScope === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-testid={option.testId}
+                  onClick={() => setRecipientScope(option.value)}
+                  className={`cursor-pointer rounded-[7px] px-[12px] py-[8px] font-sans text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-orange ${
+                    active
+                      ? 'bg-brand-orange/15 text-brand-orange shadow-[inset_0_0_0_1px_rgba(255,122,0,0.45)]'
+                      : 'text-text-secondary hover:bg-white/5 hover:text-text-primary'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
           </div>
 
           {recipientScope === 'MEMBER' && (
-            <div className="max-h-[140px] divide-y divide-border-default overflow-y-auto rounded-[6px] border border-border-default bg-bg-elevated p-[8px]">
-              {enrolledRoster.map((m) => (
-                <label
-                  key={m.memberId}
-                  className="flex cursor-pointer items-center gap-[10px] px-[6px] py-[6px] font-sans text-[13px] text-text-primary"
-                >
-                  <input
-                    type="radio"
-                    name="recipient"
-                    data-testid={`recipient-${m.memberId}`}
-                    checked={selectedMemberIds.includes(m.memberId)}
-                    onChange={() => toggleMember(m.memberId)}
-                    className="h-4 w-4 accent-brand-orange"
+            <div className="flex flex-col gap-[8px] rounded-[10px] border border-border-default bg-bg-surface p-[8px]">
+              {showMemberSearch && (
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-[10px] top-1/2 h-[14px] w-[14px] -translate-y-1/2 text-text-muted"
+                    aria-hidden="true"
                   />
-                  <span>
-                    {m.memberName}{' '}
-                    <span className="font-mono text-[11px] text-text-muted">
-                      ({m.memberCode ?? `HV-${m.memberId}`})
-                    </span>
-                  </span>
-                </label>
-              ))}
+                  <input
+                    type="search"
+                    value={memberQuery}
+                    onChange={(e) => setMemberQuery(e.target.value)}
+                    aria-label="Tìm học viên"
+                    placeholder="Tìm theo tên hoặc mã học viên"
+                    className="h-[36px] w-full rounded-[8px] border border-border-default bg-bg-elevated pl-[32px] pr-[10px] font-sans text-[13px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
+                  />
+                </div>
+              )}
+              <div className="flex max-h-[184px] flex-col gap-[4px] overflow-y-auto pr-[2px]">
+                {visibleRoster.length === 0 && (
+                  <p className="px-[8px] py-[10px] font-sans text-[13px] text-text-muted">
+                    Không có học viên phù hợp.
+                  </p>
+                )}
+                {visibleRoster.map((m) => {
+                  const checked = selectedMemberIds.includes(m.memberId)
+                  return (
+                    <label
+                      key={m.memberId}
+                      className={`flex cursor-pointer items-center gap-[10px] rounded-[8px] border px-[10px] py-[8px] font-sans text-[13px] transition-colors focus-within:outline-2 focus-within:outline-brand-orange ${
+                        checked
+                          ? 'border-brand-orange/50 bg-brand-orange/10 text-text-primary'
+                          : 'border-transparent text-text-secondary hover:bg-white/5 hover:text-text-primary'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="recipient"
+                        data-testid={`recipient-${m.memberId}`}
+                        checked={checked}
+                        onChange={() => toggleMember(m.memberId)}
+                        className="h-4 w-4 shrink-0 accent-brand-orange"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{m.memberName}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-text-muted">
+                        {m.memberCode ?? `HV-${m.memberId}`}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
             </div>
           )}
-        </div>
+        </fieldset>
 
-        <label className="flex flex-col gap-[6px]">
-          <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
-            Tiêu đề * <span className="font-normal normal-case text-text-muted">({title.length}/{TITLE_MAX_LENGTH})</span>
-          </span>
+        {/* Title */}
+        <div className="flex flex-col gap-[6px]">
+          <div className="flex items-baseline justify-between gap-[8px]">
+            <label htmlFor="class-message-title" className="font-sans text-[13px] font-semibold text-text-primary">
+              Tiêu đề <span className="text-brand-orange">*</span>
+            </label>
+            <span className="font-sans text-[12px] text-text-muted">
+              {title.length}/{TITLE_MAX_LENGTH}
+            </span>
+          </div>
           <input
+            id="class-message-title"
             type="text"
             value={title}
             maxLength={TITLE_MAX_LENGTH}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Ví dụ: Bài tập bổ trợ sau buổi #4 — Sức bền & Giãn cơ"
-            className="h-[40px] rounded-[6px] border border-border-strong bg-bg-elevated px-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+            placeholder="Ví dụ: Bài tập bổ trợ sau buổi 4 — Sức bền và giãn cơ"
+            className="h-[42px] rounded-[8px] border border-border-strong bg-bg-surface px-[12px] font-sans text-[14px] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
           />
-        </label>
+        </div>
 
-        <label className="flex flex-col gap-[6px]">
-          <span className="font-sans text-[12px] font-semibold uppercase text-text-secondary">
-            Nội dung chi tiết * <span className="font-normal normal-case text-text-muted">({content.length}/{CONTENT_MAX_LENGTH})</span>
-          </span>
+        {/* Content */}
+        <div className="flex flex-col gap-[6px]">
+          <div className="flex items-baseline justify-between gap-[8px]">
+            <label htmlFor="class-message-content" className="font-sans text-[13px] font-semibold text-text-primary">
+              Nội dung chi tiết <span className="text-brand-orange">*</span>
+            </label>
+            <span className="font-sans text-[12px] text-text-muted">
+              {content.length}/{CONTENT_MAX_LENGTH}
+            </span>
+          </div>
           <textarea
-            rows={4}
+            id="class-message-content"
+            rows={5}
             maxLength={CONTENT_MAX_LENGTH}
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder="Nhập hướng dẫn bài tập về nhà hoặc thông báo quan trọng cho học viên..."
-            className="rounded-[6px] border border-border-strong bg-bg-elevated p-[12px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+            className="resize-y rounded-[8px] border border-border-strong bg-bg-surface p-[12px] font-sans text-[14px] leading-relaxed text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
           />
-        </label>
+        </div>
 
-        <div className="grid grid-cols-1 gap-[12px] rounded-[6px] border border-border-default bg-bg-elevated p-[12px] sm:grid-cols-2">
-          <label className={`flex items-start gap-[8px] font-sans text-[13px] ${homeworkAllowed ? 'cursor-pointer text-text-primary' : 'cursor-not-allowed text-text-muted'}`}>
+        {/* Homework */}
+        <div
+          className={`flex flex-col gap-[12px] rounded-[10px] border p-[12px] transition-colors ${
+            homeworkAllowed && isHomework
+              ? 'border-brand-orange/40 bg-brand-orange/5'
+              : 'border-border-default bg-bg-surface'
+          }`}
+        >
+          <label
+            className={`flex items-start gap-[10px] font-sans text-[13px] ${
+              homeworkAllowed ? 'cursor-pointer text-text-primary' : 'cursor-not-allowed text-text-muted'
+            }`}
+          >
             <Checkbox
               checked={homeworkAllowed && isHomework}
               disabled={!homeworkAllowed}
               onChange={(e) => setIsHomework(e.target.checked)}
               className="mt-[2px] h-[16px] w-[16px] accent-brand-orange"
             />
-            <span>
-              Đánh dấu là Bài tập về nhà
-              {!homeworkAllowed && (
-                <span className="block text-[12px] text-text-muted">
-                  Chỉ giao bài tập về nhà khi lớp đang diễn ra.
-                </span>
-              )}
+            <span className="flex flex-col gap-[2px]">
+              <span className="font-semibold">Đánh dấu là Bài tập về nhà</span>
+              <span className="text-[12px] text-text-muted">
+                {homeworkAllowed
+                  ? 'Học viên sẽ thấy tin này trong mục bài tập về nhà.'
+                  : 'Chỉ giao bài tập về nhà khi lớp đang diễn ra.'}
+              </span>
             </span>
           </label>
 
-
-
-          {isHomework && (
-            <label className="flex flex-col gap-[4px] sm:col-span-2">
-              <span className="font-sans text-[11px] font-semibold uppercase text-text-muted">
-                Hạn hoàn thành BTVN (tùy chọn)
+          {homeworkAllowed && isHomework && (
+            <div className="flex flex-col gap-[6px] border-t border-border-default pt-[12px]">
+              <span className="font-sans text-[12px] font-medium text-text-secondary">
+                Hạn hoàn thành (không bắt buộc)
               </span>
               <DatePicker
- 
- value={dueDate}
- min={todayIso()}
- onChange={(e) => setDueDate(e.target.value)}
- className="h-[36px] max-w-[220px] rounded-[6px] border border-border-default bg-bg-surface px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
- />
-            </label>
+                value={dueDate}
+                min={todayIso()}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="h-[38px] max-w-[220px] rounded-[8px] border border-border-default bg-bg-elevated px-[10px] font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
+              />
+            </div>
           )}
         </div>
 
-        {stage === 'confirm' && (
+        {isConfirm && (
           <div
             role="alertdialog"
             aria-label="Xác nhận gửi tin nhắn"
             data-testid="c07-confirm"
-            className="flex flex-col gap-[8px] rounded-[6px] border border-status-warning bg-bg-elevated p-[14px]"
+            className="flex flex-col gap-[6px] rounded-[10px] border border-status-warning/50 bg-status-warning/10 p-[14px]"
           >
-            <p className="font-sans text-[13px] text-text-primary">
+            <p className="font-sans text-[13px] font-semibold text-text-primary">
               {recipientScope === 'CLASS'
                 ? `Tin nhắn sẽ được gửi tới cả lớp (${recipientCount} học viên đang theo học).`
-                : `Tin nhắn sẽ được gửi tới ${recipientCount} học viên đã chọn.`}{' '}
+                : selectedMember
+                  ? `Tin nhắn sẽ được gửi tới ${selectedMember.memberName}.`
+                  : `Tin nhắn sẽ được gửi tới ${recipientCount} học viên đã chọn.`}
+            </p>
+            <p className="font-sans text-[12px] text-text-secondary">
               Sau khi gửi không thể thu hồi hay chỉnh sửa.
             </p>
           </div>
         )}
-
-        <div className="flex flex-wrap justify-end gap-[10px]">
-          <Button type="button" variant="secondary" disabled={isSubmitting} onClick={onClose}>
-            Hủy
-          </Button>
-          {stage === 'confirm' ? (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={isSubmitting}
-                onClick={() => setStage('edit')}
-              >
-                Quay lại sửa
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                isLoading={isSubmitting}
-                loadingText="ĐANG GỬI..."
-                onClick={() => {
-                  void handleSubmit()
-                }}
-              >
-                XÁC NHẬN GỬI
-              </Button>
-            </>
-          ) : (
-            <Button type="submit" variant="primary" disabled={enrolledRoster.length === 0}>
-              XEM LẠI VÀ GỬI
-            </Button>
-          )}
-        </div>
       </form>
     </ManagementDialog>
   )

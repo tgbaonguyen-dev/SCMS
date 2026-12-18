@@ -22,7 +22,7 @@ import { formatSessionSlot } from '@/features/scheduling/utils/classSchedule'
 import {
   formatDateVn,
   formatTimeVn,
-  timeToMinutes,
+  normalizeTimeInput,
   vnDateTimeToIso,
   vnDisplayToIsoDate,
 } from '@/utils/date'
@@ -191,16 +191,18 @@ function RescheduleForm(props: ActionProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const date = vnDisplayToIsoDate(draft.date)
-    const startsAt = date ? vnDateTimeToIso(date, draft.start) : null
-    const endsAt = date ? vnDateTimeToIso(date, draft.end) : null
+    const start = normalizeTimeInput(draft.start)
+    const end = normalizeTimeInput(draft.end)
+    const startsAt = date && start ? vnDateTimeToIso(date, start) : null
+    const endsAt = date && end ? vnDateTimeToIso(date, end) : null
     const text = reason.trim()
-    const unchanged = (Object.keys(initial) as (keyof typeof initial)[]).every((key) => draft[key] === initial[key])
+    const unchanged = draft.date === initial.date && draft.roomId === initial.roomId && start === initial.start && end === initial.end
     const next = {
       date: date ? undefined : 'Nhập ngày theo định dạng dd/mm/yyyy.',
-      start: timeToMinutes(draft.start) === null ? 'Nhập giờ dạng HH:mm (24 giờ).'
+      start: !start ? 'Nhập giờ dạng HH:mm (24 giờ).'
         : startsAt && Date.parse(startsAt) <= Date.now() ? 'Thời điểm mới phải ở tương lai.' : undefined,
-      end: timeToMinutes(draft.end) === null ? 'Nhập giờ dạng HH:mm (24 giờ).'
-        : sessionDurationError(draft.start, draft.end),
+      end: !end ? 'Nhập giờ dạng HH:mm (24 giờ).'
+        : start ? sessionDurationError(start, end) : undefined,
       roomId: room ? undefined : 'Chọn phòng.',
       reason: emergency && !text ? 'Nhập lý do khi dời khẩn cấp.'
         : text && text.length < 5 ? 'Lý do cần từ 5 ký tự.' : undefined,

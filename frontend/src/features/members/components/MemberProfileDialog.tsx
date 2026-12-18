@@ -1,3 +1,4 @@
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
@@ -29,6 +30,7 @@ import {
 } from '../api/memberManagementApi'
 import { MemberProfileForm, type MemberProfileFields } from './MemberProfileForm'
 import { formatDateVn, formatTimeVn } from '@/utils/date'
+import { RoomImage } from '@/features/catalog/components/RoomImage'
 
 export interface MemberDirectoryEntry {
   id: number
@@ -43,6 +45,7 @@ export interface MemberDirectoryEntry {
 }
 
 export interface ManagedMemberProfile extends MemberProfileFields {
+  avatarUrl?: string
   injuryNotes: string
   healthDeclaration?: { question: string; answer: string }[]
 }
@@ -139,7 +142,7 @@ function MemberHealth({
     <div className="flex flex-col gap-4">
       <section className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#161822] text-sm">
         <div className="border-b border-white/[0.07] px-4 py-3">
-          <h3 className="font-display text-[15px] font-bold text-text-primary">
+          <h3 className="font-sans text-[15px] font-bold text-text-primary">
             Ghi chú chấn thương & PAR-Q+
           </h3>
         </div>
@@ -180,7 +183,7 @@ function MemberHealth({
       </section>
 
       <section aria-label="Chỉ số cơ thể" className="flex flex-col gap-3">
-        <h3 className="font-display text-[15px] font-bold text-text-primary">
+        <h3 className="font-sans text-[15px] font-bold text-text-primary">
           Chỉ số cơ thể
         </h3>
         {resource.status === 'loading' && (
@@ -206,7 +209,7 @@ function MemberHealth({
           </p>
         )}
         {data && data.length > 0 && (
-          <PaginatedRows rows={data}>
+          <PaginatedRows fixedPageSize={MANAGEMENT_PAGE_SIZE} rows={data}>
             {(pageRows) => (
               <div className="flex flex-col gap-3">
                 {pageRows.map((item) => (
@@ -235,7 +238,7 @@ function MemberHealth({
                               className="rounded-[6px] border border-white/[0.06] bg-[#0e1017] px-3 py-2"
                             >
                               <dt className="text-[11px] text-text-muted">{metricLabels[field]}</dt>
-                              <dd className="mt-0.5 font-display text-[16px] font-bold tabular-nums text-text-primary">
+                              <dd className="mt-0.5 font-sans text-[16px] font-bold tabular-nums text-text-primary">
                                 {metricFormat.format(value)}
                               </dd>
                             </div>
@@ -395,14 +398,19 @@ export function MemberProfileDialog({
   const profile = resource.status === 'ready' ? resource.data : undefined
 
   return (
-    <ManagementDialog title={member.fullName} onClose={onClose}>
+    <ManagementDialog size="wide" title={member.fullName} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-white/[0.08] bg-[#181b25] px-4 py-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+          <div className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
+            {profile?.avatarUrl && (
+              <RoomImage key={profile.avatarUrl} src={profile.avatarUrl} alt={`Ảnh đại diện ${member.fullName}`}
+                className="size-14 shrink-0 rounded-full" />
+            )}
             <span className="rounded-[4px] border border-brand-orange/30 bg-brand-orange/10 px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-brand-orange">
               {member.memberCode}
             </span>
             <span className="min-w-0 break-words text-text-secondary">{displayEmail}</span>
+            {member.phone && <span className="tabular-nums text-text-secondary">{member.phone}</span>}
           </div>
           {canChangeEmail && !showChangeEmail && (
             <Button variant="secondary" onClick={() => { setShowChangeEmail(true); setEmailChangedNotice(null) }}>
@@ -442,7 +450,7 @@ export function MemberProfileDialog({
             {member.classNames && (
               <div className="min-w-0 px-4 py-3">
                 <dt className="text-[11px] font-medium text-text-muted">Lớp đang học</dt>
-                <dd className="mt-1 break-words font-display text-[16px] font-bold tabular-nums text-brand-orange">
+                <dd className="mt-1 break-words font-sans text-[16px] font-bold tabular-nums text-brand-orange">
                   {member.classNames}
                 </dd>
               </div>

@@ -121,7 +121,7 @@ export function AdjustInvoiceModal({ invoice, onClose, onAdjusted }: AdjustInvoi
         <label className="flex flex-col gap-[6px]">
           <div className="flex items-center justify-between gap-2">
             <span className="font-sans text-[12px] font-medium text-text-secondary">
-              Lý do điều chỉnh *
+              Lý do điều chỉnh <span className="text-brand-orange">*</span>
             </span>
             <span className="font-mono text-[11px] tabular-nums text-text-muted">
               {reason.trim().length}/500

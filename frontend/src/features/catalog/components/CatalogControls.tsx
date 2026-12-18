@@ -1,4 +1,4 @@
-import { useId, type FormEvent, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
@@ -40,30 +40,7 @@ export function CatalogField({ label, required = false, error, hint, children }:
   )
 }
 
-export function CatalogFilterBar({
-  label, placeholder, searchText, onSearchText, onSubmit, onClear, children,
-}: {
-  label: string
-  placeholder: string
-  searchText: string
-  onSearchText: (value: string) => void
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void
-  onClear: () => void
-  children?: ReactNode
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <form onSubmit={onSubmit} role="search" className="flex min-w-0 grow basis-[280px] gap-2">
-        <input type="search" aria-label={label} placeholder={placeholder} maxLength={150}
-          className={`${managementControl} w-full`} value={searchText}
-          onChange={(event) => onSearchText(event.target.value)} />
-        <Button variant="secondary" type="submit">Tìm</Button>
-      </form>
-      {children}
-      <Button variant="ghost" onClick={onClear}>Xóa bộ lọc</Button>
-    </div>
-  )
-}
+export { ListToolbar as CatalogFilterBar } from '@/components/management/ListToolbar'
 
 export function CatalogWriteError({ message }: { message?: string }) {
   return message
@@ -76,16 +53,17 @@ export function CatalogStaleRecord() {
     description="Thay đổi chưa được lưu. Hãy ghi lại phần cần giữ rồi đóng và mở lại biểu mẫu để xem dữ liệu mới nhất." />
 }
 
-export function CatalogFormActions({ pending, blocked = false, submitLabel, onCancel }: {
+export function CatalogFormActions({ pending, blocked = false, submitLabel, onCancel, form }: {
   pending: boolean
   blocked?: boolean
   submitLabel: string
   onCancel: () => void
+  form?: string
 }) {
   return (
     <div className="flex flex-wrap justify-end gap-2">
       <Button variant="secondary" disabled={pending} onClick={onCancel}>Quay lại</Button>
-      <Button type="submit" disabled={blocked} isLoading={pending} loadingText="Đang lưu…">{submitLabel}</Button>
+      <Button type="submit" form={form} disabled={blocked} isLoading={pending} loadingText="Đang lưu…">{submitLabel}</Button>
     </div>
   )
 }

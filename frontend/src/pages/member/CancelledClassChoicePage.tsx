@@ -279,7 +279,7 @@ export function CancelledClassChoicePage({
   }) => (
     <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7 backdrop-blur-md">
       <StatusDot tone="success" label={params.heading} textClassName="text-status-success" />
-      <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
+      <h2 className="font-sans text-[22px] font-bold tracking-tight text-text-primary">
         {params.className}
       </h2>
       <p className="max-w-[680px] font-sans text-[14px] leading-[1.6] text-text-secondary">
@@ -333,7 +333,7 @@ export function CancelledClassChoicePage({
         </div>
       ) : closedNotice && !notice ? (
         <div role="status" className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-7">
-          <h2 className="font-display text-[20px] font-bold text-text-primary">Thông báo này không còn chờ bạn chọn</h2>
+          <h2 className="font-sans text-[20px] font-bold text-text-primary">Thông báo này không còn chờ bạn chọn</h2>
           <p className="max-w-[680px] font-sans text-[14px] leading-[1.6] text-text-secondary">
             Máy chủ cho biết lớp {closedNotice.className} không còn ở trạng thái chờ chọn. Hệ thống không thể cho biết phương án
             nào đã được ghi nhận. Bạn không cần gửi lại, hãy kiểm tra kết quả trong Lịch học của tôi.
@@ -490,10 +490,10 @@ export function CancelledClassChoicePage({
                     <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-text-muted">
                       Phương án 01
                     </span>
-                    <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
+                    <h2 className="font-sans text-[22px] font-bold tracking-tight text-text-primary">
                       Hoàn tiền 100%
                     </h2>
-                    <p className="whitespace-nowrap font-display text-[30px] font-bold leading-[1.2] tabular-nums text-text-primary">
+                    <p className="whitespace-nowrap font-sans text-[30px] font-bold leading-[1.2] tabular-nums text-text-primary">
                       {paidAmountVnd !== null ? <AnimatedVnd value={paidAmountVnd} /> : 'Chưa xác định'}
                     </p>
                     <p className="font-sans text-[14px] leading-[1.55] text-text-secondary">
@@ -559,7 +559,7 @@ export function CancelledClassChoicePage({
                     <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
                       Phương án 02
                     </span>
-                    <h2 className="font-display text-[22px] font-bold tracking-tight text-text-primary">
+                    <h2 className="font-sans text-[22px] font-bold tracking-tight text-text-primary">
                       Chuyển sang lớp khác
                     </h2>
 

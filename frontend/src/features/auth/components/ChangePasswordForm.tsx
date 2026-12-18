@@ -49,7 +49,7 @@ export function ChangePasswordForm({
             Bảo mật tài khoản · Bắt buộc ở lần đăng nhập đầu của nhân sự
           </p>
         )}
-        <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
+        <h1 className="font-sans text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
           {isForcedFirstLogin ? 'ĐỔI MẬT KHẨU BẮT BUỘC' : 'ĐỔI MẬT KHẨU'}
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">

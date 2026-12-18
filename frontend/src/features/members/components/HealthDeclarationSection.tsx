@@ -51,7 +51,7 @@ export function HealthDeclarationSection({
         <div className="flex flex-col gap-1">
           <h3
             id="health-declaration-title"
-            className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary"
+            className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary"
           >
             Khai báo sức khỏe (PAR-Q+)
           </h3>

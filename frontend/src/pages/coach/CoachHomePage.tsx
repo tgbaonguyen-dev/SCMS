@@ -13,7 +13,7 @@ import { motion } from 'motion/react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
-import { PremiumDivider } from '@/components/ui/PremiumDivider'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { CardGridSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { ROUTES } from '@/config/routes'
@@ -187,54 +187,46 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header Row */}
-      <div className="flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
-            Xin chào, {coachName}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => onNavigate(ROUTES.COACH.SESSIONS)}
-            >
-              <ClipboardCheck aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Điểm danh &amp; Kết quả</span>
-            </Button>
+      <PageHeader title={`Xin chào, ${coachName}`} actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => onNavigate(ROUTES.COACH.SESSIONS)}
+          >
+            <ClipboardCheck aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>Điểm danh &amp; Kết quả</span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => onNavigate(ROUTES.COACH.PLANS)}
+          >
+            <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
+            <span>Kế hoạch tập</span>
+          </Button>
+          {routeAllowed(ROUTES.COACH.AI_RECOMMENDATIONS) && (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => onNavigate(ROUTES.COACH.PLANS)}
+              onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
             >
-              <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Kế hoạch tập</span>
+              <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Gợi ý AI</span>
             </Button>
-            {routeAllowed(ROUTES.COACH.AI_RECOMMENDATIONS) && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS)}
-              >
-                <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Gợi ý AI</span>
-              </Button>
-            )}
-            {canViewReports && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => onNavigate(ROUTES.COACH.REPORTS)}
-              >
-                <BarChart3 aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Báo cáo lớp</span>
-              </Button>
-            )}
-          </div>
+          )}
+          {canViewReports && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onNavigate(ROUTES.COACH.REPORTS)}
+            >
+              <BarChart3 aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>Báo cáo lớp</span>
+            </Button>
+          )}
         </div>
-        <PremiumDivider />
-      </div>
+      } />
 
       {/* Error State */}
       {errorMsg && (
@@ -277,13 +269,13 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           {/* Unified Hairline Telemetry Strip */}
           <section
             aria-label="Chỉ số giảng dạy"
-            className="grid grid-cols-1 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+            className="grid grid-cols-1 divide-y divide-white/[0.06] rounded-xl border border-border-default bg-bg-card backdrop-blur-md sm:grid-cols-3 sm:divide-x sm:divide-y-0"
           >
             <div className="flex min-w-0 flex-col justify-between gap-2 px-5 py-4 sm:px-6 sm:py-5">
               <span className="font-sans text-[12px] font-medium text-text-muted">
                 Lớp đã phân công
               </span>
-              <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
+              <p className="text-kpi font-bold tabular-nums text-text-primary">
                 <AnimatedNumber value={telemetry.assignedClassCount} />
               </p>
             </div>
@@ -292,12 +284,12 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
               <span className="font-sans text-[12px] font-medium text-text-muted">
                 Buổi dạy tuần này
               </span>
-              <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
+              <p className="text-kpi font-bold tabular-nums text-text-primary">
                 <AnimatedNumber value={telemetry.sessionsThisWeek} />
               </p>
               <span className="font-sans text-[12px] tabular-nums text-text-muted">
-                {formatDateVn(currentWeekStart).slice(0, 5)} –{' '}
-                {formatDateVn(currentWeekEnd).slice(0, 5)}
+                {formatDateVn(currentWeekStart)} –{' '}
+                {formatDateVn(currentWeekEnd)}
               </span>
             </div>
 
@@ -306,12 +298,12 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 Buổi dạy hôm nay
               </span>
               <div className="flex items-baseline gap-2.5">
-                <p className="font-display text-[28px] font-bold leading-none tabular-nums text-text-primary">
+                <p className="text-kpi font-bold tabular-nums text-text-primary">
                   <AnimatedNumber value={telemetry.sessionsToday} />
                 </p>
                 {telemetry.sessionsToday > 0 && (
                   <span className="font-sans text-[12px] font-semibold text-brand-orange">
-                    {formatDateVn(todayIso).slice(0, 5)}
+                    {formatDateVn(todayIso)}
                   </span>
                 )}
               </div>
@@ -325,7 +317,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 <CalendarDays aria-hidden="true" className="h-4 w-4 text-brand-orange" />
                 <h2
                   id="coach-week-schedule-heading"
-                  className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary"
+                  className="text-section-heading font-semibold text-text-primary"
                 >
                   Lịch dạy tuần này
                 </h2>
@@ -334,12 +326,12 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1 rounded-[6px] border border-white/[0.08] bg-[#0e0e12]/90 p-1">
+              <div className="inline-flex items-center gap-1 rounded-[6px] border border-border-default bg-bg-card p-1">
                 <button
                   type="button"
                   aria-label="Tuần trước"
                   onClick={() => setWeekStart((prev) => addDaysIso(prev, -7))}
-                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
                 >
                   <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                 </button>
@@ -360,7 +352,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
                   type="button"
                   aria-label="Tuần sau"
                   onClick={() => setWeekStart((prev) => addDaysIso(prev, 7))}
-                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary"
                 >
                   <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </button>

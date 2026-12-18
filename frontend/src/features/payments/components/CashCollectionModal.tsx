@@ -138,7 +138,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
           </div>
           <div className="flex items-baseline justify-between gap-4 border-t border-border-default pt-[8px]">
             <span className="font-semibold text-text-secondary">Số tiền phải thu</span>
-            <span className="font-display text-[24px] font-bold text-brand-orange">
+            <span className="font-sans text-[24px] font-bold text-brand-orange">
               {formatVnd(order.amount)}
             </span>
           </div>
@@ -159,7 +159,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
             <div className="flex flex-col gap-[8px]">
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.4px] text-text-secondary">
-                  Tiền khách đưa (₫) *
+                  Tiền khách đưa (₫) <span className="text-brand-orange">*</span>
                 </span>
                 <input
                   type="text"
@@ -217,7 +217,7 @@ export function CashCollectionModal({ order, prepareOrder, details, blockedMessa
                 {isInsufficient ? 'Còn thiếu' : 'Tiền thối lại cho khách'}
               </span>
               <span
-                className={`font-display text-[24px] font-bold ${
+                className={`font-sans text-[24px] font-bold ${
                   isInsufficient ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >

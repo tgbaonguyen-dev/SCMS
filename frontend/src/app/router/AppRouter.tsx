@@ -41,6 +41,9 @@ const CoachAiRecommendationPage = lazy(() =>
 const CoachClassDetailPage = lazy(() =>
   import('@/pages/coach/CoachClassDetailPage').then((m) => ({ default: m.CoachClassDetailPage })),
 )
+const CoachSupportTicketsPage = lazy(() =>
+  import('@/pages/coach/CoachSupportTicketsPage').then((m) => ({ default: m.CoachSupportTicketsPage })),
+)
 const CoachClassesPage = lazy(() =>
   import('@/pages/coach/CoachClassesPage').then((m) => ({ default: m.CoachClassesPage })),
 )
@@ -368,6 +371,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.RECEPTION.REPORTS]: 'Kinetra — Báo cáo Lễ tân | SCMS',
       [ROUTES.COACH.REPORTS]: 'Kinetra — Báo cáo lớp của tôi | SCMS',
+      [ROUTES.COACH.SUPPORT]: 'Kinetra — Phiếu đã gửi | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
     }
@@ -709,6 +713,7 @@ export function AppRouter() {
     case ROUTES.RECEPTION.CASH_SUMMARY:
     case ROUTES.RECEPTION.REPORTS:
     case ROUTES.COACH.REPORTS:
+    case ROUTES.COACH.SUPPORT:
     case ROUTES.COACH.HOME:
     case '/coach/schedule':
     case ROUTES.COACH.CLASSES:
@@ -722,12 +727,14 @@ export function AppRouter() {
       if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
       let content = Page ? <Page /> : (
-        <h1 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">
+        <h1 className="font-sans text-[28px] font-bold leading-tight sm:text-[36px]">
           Xin chào, {session.user.fullName}
         </h1>
       )
       if (pathname === ROUTES.COACH.HOME) {
         content = <CoachHomePage coachName={session.user.fullName} onNavigate={navigate} />
+      } else if (pathname === ROUTES.COACH.SUPPORT) {
+        content = <CoachSupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === '/coach/schedule') {
         content = <CoachSchedulePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.COACH.CLASSES) {

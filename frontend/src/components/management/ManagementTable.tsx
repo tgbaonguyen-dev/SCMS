@@ -1,32 +1,17 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { managementRow } from './managementPresentation'
 import { Button } from '@/components/ui/Button'
-import { PremiumDivider } from '@/components/ui/PremiumDivider'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { TableBodySkeleton } from '@/components/ui/Skeleton'
-import { MANAGEMENT_PAGE_SIZE, type ManagementResource } from '@/features/management/managementQuery'
+import { MANAGEMENT_PAGE_SIZE, lastPage, type ManagementResource } from '@/features/management/managementQuery'
 import { cn } from '@/utils/cn'
 
 type TableResource = ManagementResource<unknown>
 
-/**
- * Clean minimal page header for management screens (no verbose subtitle prose).
- * `description` prop is kept optional for caller compatibility but intentionally omitted from render.
- */
-export function ManagementHeading({
-  title, action,
-}: { title: string; description?: string; action?: ReactNode }) {
-  return (
-    <header className="flex flex-col gap-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
-          {title}
-        </h1>
-        {action && <div className="shrink-0">{action}</div>}
-      </div>
-      <PremiumDivider />
-    </header>
-  )
+/** Compatibility wrapper for screens using the original `action` prop. */
+export function ManagementHeading({ title, action }: { title: string; description?: string; action?: ReactNode }) {
+  return <PageHeader title={title} actions={action} />
 }
 
 export interface TableIconActionProps
@@ -37,7 +22,7 @@ export interface TableIconActionProps
 }
 
 /**
- * Sleek borderless ghost 32x32 icon-only table row action button.
+ * Sleek borderless ghost 36x36 icon-only table row action button.
  * Always sets `aria-label` and `title` so accessibility, tooltips, and Playwright `getByRole('button', { name })` work seamlessly.
  */
 export function TableIconAction({
@@ -54,12 +39,12 @@ export function TableIconAction({
       title={props.title ?? label}
       aria-label={props['aria-label'] ?? label}
       className={cn(
-        'inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[6px] border border-transparent transition-all duration-150 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70 disabled:cursor-not-allowed disabled:opacity-35',
+        'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-transparent transition-all duration-150 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/70 disabled:cursor-not-allowed disabled:opacity-35',
         tone === 'danger'
-          ? 'bg-transparent text-[#8e8e93] hover:bg-status-danger/15 hover:text-status-danger'
+          ? 'bg-transparent text-text-muted hover:bg-status-danger/15 hover:text-status-danger'
           : tone === 'accent'
             ? 'bg-brand-orange/15 text-brand-orange hover:bg-brand-orange hover:text-text-inverse'
-            : 'bg-transparent text-[#8e8e93] hover:bg-white/[0.08] hover:text-white',
+            : 'bg-transparent text-text-muted hover:bg-white/[0.08] hover:text-white',
         className,
       )}
       {...props}
@@ -84,36 +69,45 @@ export function TableActionGroup({
 }
 
 export function ManagementTable({
-  label, headers, children, footer, busy, numericHeaders, tableClassName,
+  label, headers, children, footer, busy, stickyActions = false, numericHeaders, tableClassName,
 }: {
   label: string
-  headers: string[]
   numericHeaders?: readonly string[]
   tableClassName?: string
+  headers: readonly (string | { label: string; align?: 'left' | 'right'; className?: string })[]
   children: ReactNode
   footer?: ReactNode
   busy?: boolean
+  stickyActions?: boolean
 }) {
   return (
-    <div className="min-w-0 overflow-hidden rounded-[10px] border border-white/[0.08] bg-[#0e0e0e] shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
-      <div className="overflow-x-auto" role="region" aria-label={label} tabIndex={0}>
-        <table className={cn('w-full border-collapse text-left text-[13px]', tableClassName)} aria-busy={busy}>
-          <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-border-default bg-bg-table">
+      <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange" role="region" aria-label={label} tabIndex={0}>
+        <table aria-busy={busy} className={cn(
+          'w-full border-separate border-spacing-0 text-left text-sm leading-normal',
+          tableClassName,
+          stickyActions && [
+            '[&_tr>:last-child:not([colspan])]:sticky [&_tr>:last-child:not([colspan])]:right-0',
+            '[&_thead_th:last-child]:bg-bg-table-head [&_tbody_td:last-child:not([colspan])]:bg-bg-table',
+          ].join(' '),
+        )}>
+          <thead className="bg-bg-table-head text-xs text-text-secondary">
             <tr>
               {headers.map((header, index) => {
-                const isActionCol =
-                  index === headers.length - 1 &&
-                  header.trim().toLowerCase().includes('thao tác')
+                const text = typeof header === 'string' ? header : header.label
+                const rightAligned = typeof header === 'object' ? header.align === 'right'
+                  : (index === headers.length - 1 && /thao tác/i.test(text)) || Boolean(numericHeaders?.includes(text))
                 return (
                   <th
-                    key={header}
+                    key={text}
                     scope="col"
                     className={cn(
-                      'whitespace-nowrap px-5 py-3 font-medium',
-                      (isActionCol || numericHeaders?.includes(header)) && 'text-right',
+                      'border-b border-border-divider px-3 py-3 font-semibold sm:px-4',
+                      rightAligned && 'text-right',
+                      typeof header === 'object' && header.className,
                     )}
                   >
-                    {header}
+                    {text}
                   </th>
                 )
               })}
@@ -153,7 +147,7 @@ export function ManagementTableState({
         >
           <span
             aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-[#161616] text-text-muted"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border-default bg-bg-elevated text-text-muted"
           >
             <Inbox className="h-5 w-5" />
           </span>
@@ -172,45 +166,68 @@ export function ManagementTableState({
   )
 }
 
-export function ManagementPagination({
-  page, totalCount, onPage,
-}: { page: number; totalCount?: number; onPage: (page: number) => void }) {
-  if (totalCount === undefined || (page === 1 && totalCount <= MANAGEMENT_PAGE_SIZE)) return null
-  const end = Math.min(page * MANAGEMENT_PAGE_SIZE, totalCount)
-  const start = Math.min((page - 1) * MANAGEMENT_PAGE_SIZE + 1, end)
-  const pageCount = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
+function PageJump({ current, pageCount, onPage }: { current: number; pageCount: number; onPage: (page: number) => void }) {
+  const [draft, setDraft] = useState(String(current))
+  const commit = () => {
+    const next = Number(draft)
+    if (Number.isInteger(next) && next >= 1) {
+      const target = Math.min(next, pageCount)
+      setDraft(String(target))
+      if (target !== current) onPage(target)
+    } else setDraft(String(current))
+  }
   return (
-    <div className="table-pagination flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0b0b0b] px-4 py-2.5 text-xs text-text-muted">
-      <span className="shrink-0 tabular-nums" aria-live="polite">
-        Hiển thị {start}–{end} / {totalCount}
+    <label className="flex items-center gap-1.5 px-1 tabular-nums">
+      Trang
+      <input
+        aria-label="Đến trang"
+        inputMode="numeric"
+        autoComplete="off"
+        className="h-8 w-12 rounded-md border border-border-strong bg-bg-surface px-1 text-center text-xs text-text-primary focus-visible:outline-2 focus-visible:outline-brand-orange"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value.replace(/\D/g, '').slice(0, 5))}
+        onBlur={commit}
+        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit() } }}
+      />
+      <span>/ {pageCount}</span>
+    </label>
+  )
+}
+
+export function ManagementPagination({
+  page, totalCount, onPage, pageSize = MANAGEMENT_PAGE_SIZE,
+}: {
+  page: number
+  totalCount?: number
+  onPage: (page: number) => void
+  pageSize?: number
+  /** Ignored: the page size is fixed; callers may still pass it until they are cleaned up. */
+  onPageSize?: (pageSize: number) => void
+  pageSizes?: readonly number[]
+}) {
+  if (totalCount === undefined) return null
+  const pageCount = lastPage(totalCount, pageSize)
+  const current = Math.min(page, pageCount)
+  const end = Math.min(current * pageSize, totalCount)
+  const start = Math.min((current - 1) * pageSize + 1, end)
+
+  return (
+    <div className="table-pagination flex flex-wrap items-center justify-between gap-2 border-t border-border-divider bg-bg-table-head px-3 py-2 text-xs text-text-secondary sm:px-4">
+      <span className="tabular-nums" aria-live="polite">
+        {`Hiển thị ${start}–${end} / ${totalCount}`}
       </span>
-      <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
-        <Button
-          variant="ghost"
-          className="gap-1 px-2 py-1.5 normal-case tracking-normal"
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-        >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Trang trước</span>
+      <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-1">
+        <Button size="sm" variant="ghost" disabled={current <= 1} onClick={() => onPage(current - 1)}>
+          <ChevronLeft className="size-4" aria-hidden="true" />
+          Trang trước
         </Button>
-        <span
-          aria-current="page"
-          className="whitespace-nowrap rounded-[4px] border border-brand-orange/30 bg-brand-orange/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-brand-orange tabular-nums"
-        >
-          {page} / {pageCount}
-        </span>
-        <Button
-          variant="ghost"
-          className="gap-1 px-2 py-1.5 normal-case tracking-normal"
-          disabled={end >= totalCount}
-          data-testid="pagination-next"
-          onClick={() => onPage(page + 1)}
-        >
-          <span>Trang sau</span>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <PageJump key={current} current={current} pageCount={pageCount} onPage={onPage} />
+        <Button size="sm" variant="ghost" disabled={current >= pageCount} data-testid="pagination-next"
+          onClick={() => onPage(current + 1)}>
+          Trang sau
+          <ChevronRight className="size-4" aria-hidden="true" />
         </Button>
-      </div>
+      </nav>
     </div>
   )
 }
@@ -230,7 +247,7 @@ export function ManagementFilters<T extends string>({
           key={option.value}
           variant={value === option.value ? 'primary' : 'secondary'}
           aria-pressed={value === option.value}
-          className="px-4 py-2 normal-case tracking-normal"
+          className="grow px-4 py-2 normal-case tracking-normal"
           onClick={() => onChange(option.value)}
         >
           {option.label}
