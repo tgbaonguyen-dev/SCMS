@@ -12,6 +12,10 @@ test.describe('Coach sent support tickets', () => {
     await expect(page.getByRole('heading', { name: 'Phiếu Đã Gửi' })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Lọc theo trạng thái phiếu' })).toBeVisible()
     await expect(page.getByRole('searchbox', { name: 'Tìm phiếu' })).toBeVisible()
+    // The search bar is the top line of the toolbar, above the status filter.
+    const searchBox = await page.getByRole('searchbox', { name: 'Tìm phiếu' }).boundingBox()
+    const statusBox = await page.getByRole('group', { name: 'Lọc theo trạng thái phiếu' }).boundingBox()
+    expect(searchBox!.y).toBeLessThan(statusBox!.y)
     // A Coach can only file facility-damage tickets, so there is no ticket-type filter.
     await expect(page.getByRole('combobox', { name: 'Lọc theo loại phiếu' })).toHaveCount(0)
     await expect(page.getByRole('combobox', { name: 'Sắp xếp' })).toBeVisible()

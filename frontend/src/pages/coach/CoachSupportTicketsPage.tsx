@@ -222,12 +222,12 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
   return (
     <CoachPortalLayout activeNav="support" title="Phiếu Đã Gửi" onNavigate={onNavigate} onLoggedOut={onLoggedOut}>
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border-default bg-bg-card p-3.5 backdrop-blur-md">
-<StatusFilter label="Lọc theo trạng thái phiếu" value={status} onChange={(status) => setStatus(status)}
-            options={Object.entries(TICKET_STATUS_META).map(([value, meta]) => ({ value, label: meta.label }))} />
-          {isFiltered && <Button variant="secondary" onClick={clear}>Xóa bộ lọc</Button>}
-        </div>
         <PaginatedRows rows={rows} resetKey={status} sorts={SORTS}
+          toolbarFrame extraFiltered={isFiltered} onClear={clear}
+          toolbarExtra={(
+            <StatusFilter label="Lọc theo trạng thái phiếu" value={status} onChange={(next) => setStatus(next)}
+              options={Object.entries(TICKET_STATUS_META).map(([value, meta]) => ({ value, label: meta.label }))} />
+          )}
           searchLabel="Tìm phiếu" searchPlaceholder="Tìm theo tiêu đề, mã phiếu, phòng, thiết bị…"
           searchText={(ticket) => `${ticket.title} ${ticket.ticketCode} ${ticket.roomName ?? ''} ${ticket.equipmentName ?? ''}`}>
           {(visible, pagination) => (
