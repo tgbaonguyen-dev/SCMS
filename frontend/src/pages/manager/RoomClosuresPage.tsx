@@ -3,6 +3,7 @@ import { ToolbarField } from '@/components/management/ToolbarControls'
 import { StatusFilter } from '@/components/management/StatusFilter'
 import { normalizeTimeInput } from '@/utils/date'
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
+import { useClosureChecks } from '@/features/catalog/hooks/useClosureChecks'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
 import type { SessionAction } from '@/features/catalog/types/closure.types'
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
@@ -140,6 +141,7 @@ function RoomClosureFormDialog({
   const [validationError, setValidationError] = useState('')
   const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
+  const checks = useClosureChecks(previewSessions, actions)
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const { pending, error, run } = useCatalogMutation()
@@ -209,7 +211,7 @@ function RoomClosureFormDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!planComplete(previewSessions, actions, 'room')) return
+    if (!planComplete(previewSessions, actions, 'room', checks)) return
     const range = validateRange()
     if (!range) return
     void run(async () => {
@@ -397,7 +399,7 @@ function RoomClosureFormDialog({
               {previewError}
             </p>
           )}
-          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
+          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions} checks={checks}
             blocked={{
               start: startNow ? 0 : Date.parse(vnDateTimeToIso(startDate, normalizeTimeInput(startTime) ?? '')),
               end: Date.parse(vnDateTimeToIso(endDate, normalizeTimeInput(endTime) ?? '')),
@@ -415,7 +417,7 @@ function RoomClosureFormDialog({
 
         <CatalogFormActions
           pending={pending}
-          blocked={previewing || !planComplete(previewSessions, actions, 'room')}
+          blocked={previewing || !planComplete(previewSessions, actions, 'room', checks)}
           submitLabel={closure ? 'Lưu thay đổi' : 'Lưu lịch khóa phòng'}
           onCancel={close}
         />

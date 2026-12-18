@@ -5,6 +5,7 @@ import { ListToolbar } from '@/components/management/ListToolbar'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import type { RoomListItemDto } from '@/features/catalog/types/catalog.types'
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
+import { useClosureChecks } from '@/features/catalog/hooks/useClosureChecks'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
 import type { SessionAction } from '@/features/catalog/types/closure.types'
 import { useCallback, useId, useState, type FormEvent } from 'react'
@@ -115,6 +116,7 @@ function HolidayClosureFormDialog({
   const [validationError, setValidationError] = useState('')
   const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
+  const checks = useClosureChecks(previewSessions, actions)
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const { pending, error, run } = useCatalogMutation()
@@ -170,7 +172,7 @@ function HolidayClosureFormDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!planComplete(previewSessions, actions, 'holiday')) return
+    if (!planComplete(previewSessions, actions, 'holiday', checks)) return
     const trimmedName = name.trim()
     if (!trimmedName) {
       setValidationError('Tên ngày nghỉ lễ không được để trống.')
@@ -213,7 +215,7 @@ function HolidayClosureFormDialog({
           <CatalogWriteError message={error || validationError} />
           <CatalogFormActions form={formId}
             pending={pending}
-            blocked={previewing || Boolean(overlapMessage) || !name.trim() || !startDate || !endDate || !planComplete(previewSessions, actions, 'holiday')}
+            blocked={previewing || Boolean(overlapMessage) || !name.trim() || !startDate || !endDate || !planComplete(previewSessions, actions, 'holiday', checks)}
             submitLabel={holiday ? 'Lưu thay đổi' : 'Lưu ngày nghỉ lễ'}
             onCancel={close}
           />
@@ -282,7 +284,7 @@ function HolidayClosureFormDialog({
             </Button>
           </div>
         ) : (
-          <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
+          <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions} checks={checks}
             blocked={{ start: Date.parse(startDate + 'T00:00:00+07:00'), end: Date.parse(endDate + 'T23:59:59+07:00') }} />
         )}
         {previewError && <p role="alert" className="text-sm text-status-danger">{previewError}</p>}

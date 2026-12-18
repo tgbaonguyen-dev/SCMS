@@ -8,6 +8,7 @@ import { listAll } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures, listHolidayClosures, vnDateTimeToIso } from '@/features/catalog/api/closureApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { sessionDurationError } from '../schemas/classValidation'
+import type { OpeningHourEntry } from '@/features/reporting/types/manager.types'
 import { addDaysIso, formatDateVn, timeToMinutes, todayIsoVn } from '@/utils/date'
 
 export interface Slot {
@@ -33,6 +34,8 @@ interface Props {
   blocked?: { start: number; end: number; roomId?: number }
   /** Slots already chosen for other sessions of the same plan. They are not saved yet, so the server does not know them. */
   reserved?: readonly ReservedSlot[]
+  /** The center's opening hours; cells outside them are locked, as the server refuses them. */
+  openingHours?: readonly OpeningHourEntry[]
 }
 
 export interface ReservedSlot {
@@ -71,6 +74,7 @@ export function SlotPicker({
   onChange,
   blocked,
   reserved,
+  openingHours,
 }: Props) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -153,6 +157,9 @@ export function SlotPicker({
     if (blocked && (!blocked.roomId || blocked.roomId === roomId) && blocked.start < end && blocked.end > start) {
       return { kind: 'muted', label: 'Khóa lịch' }
     }
+    const rule = openingHours?.find((item) => item.day === isoWeekday(date))
+    if (rule?.closed) return { kind: 'muted', label: 'Đóng cửa' }
+    if (rule && (value.start < rule.open || value.end > rule.close)) return { kind: 'muted', label: 'Ngoài giờ' }
     if (
       closures.some(
         (c) =>

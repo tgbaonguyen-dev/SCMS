@@ -9,6 +9,7 @@ import { DEFAULT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/utils/cn'
 import { planErrors } from '../schemas/closurePlan'
+import { NO_CHECKS, type PlanChecks } from '../schemas/closureChecks'
 import { shiftedEndTime } from '@/features/scheduling/schemas/classValidation'
 import { SlotPicker, type ReservedSlot } from '@/features/scheduling/components/SlotPicker'
 import { Checkbox } from '@/components/ui/Checkbox'
@@ -23,6 +24,8 @@ interface Props {
   onChange: (actions: SessionAction[]) => void
   blocked: { start: number; end: number; roomId?: number }
   onStartAfter?: (endsAt: string) => void
+  /** Server rules read by the parent, which uses the same ones to keep Save locked. */
+  checks?: PlanChecks
 }
 
 const noteTone = {
@@ -44,7 +47,7 @@ function initial(session: AffectedSessionDto): SessionAction {
     newStartsAt: session.startsAt, newEndsAt: session.endsAt, newRoomId: 0 }
 }
 
-export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onStartAfter }: Props) {
+export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onStartAfter, checks = NO_CHECKS }: Props) {
   const [drafts, setDrafts] = useState<Record<number, { start: string; end: string }>>({})
   const [now] = useState(() => Date.now())
   const heading = useRef<HTMLHeadingElement>(null)
@@ -56,7 +59,7 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
   </div>
   if (!sessions.length) return <Note tone="success" role="status">Không có buổi học nào trùng lịch.</Note>
   const rows = sessions.map(s => actions.find(a => a.sessionId === s.sessionId) ?? initial(s))
-  const errors = planErrors(sessions, rows, blocked.roomId ? 'room' : 'holiday')
+  const errors = planErrors(sessions, rows, blocked.roomId ? 'room' : 'holiday', checks)
   const remaining = errors.filter(Boolean).length
   const items = sessions.map((session, index) => ({ session, row: rows[index], error: errors[index] }))
   return <section className="min-w-0 space-y-2 border-t border-border-divider pt-4" aria-label="Buổi học trùng lịch">
@@ -152,7 +155,7 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
                 </div>
                 <SlotPicker classId={s.classId} rooms={rooms.filter(r => r.status === 'ACTIVE' && r.capacity >= s.capacity && r.sports.some(sport => sport.id === s.sportId))}
                   value={{ ...slot, start: startTime ?? '', end: endTime ?? '' }} coachId={s.coachId}
-                  excludeId={s.sessionId} blocked={blocked} reserved={reserved} onChange={(next) => {
+                  excludeId={s.sessionId} blocked={blocked} reserved={reserved} openingHours={checks.policy.openingHours} onChange={(next) => {
                     setDrafts((previous) => ({ ...previous, [s.sessionId]: { start: next.start, end: next.end } }))
                     move(next)
                   }} />
@@ -168,7 +171,9 @@ export function ClosurePlan({ sessions, rooms, actions, onChange, blocked, onSta
               {row.action && (
                 <>
                   <label className="flex items-center gap-2 text-sm"><Checkbox checked={row.isEmergency}
-                    onChange={e => change({ isEmergency: e.target.checked })} />Cho phép thay đổi sát giờ</label>
+                    onChange={e => change({ isEmergency: e.target.checked })} />Cho phép thay đổi sát giờ
+                    {Date.parse(s.startsAt) < now + checks.policy.minHours * 3_600_000 &&
+                      <span className="text-status-warning">(bắt buộc: buổi bắt đầu sau chưa đầy {checks.policy.minHours} giờ)</span>}</label>
                   {!reasonRequired && reasonField}
                 </>
               )}
