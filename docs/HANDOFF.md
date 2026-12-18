@@ -2,6 +2,15 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
+## Bàn giao nhánh `fix/ui-manager-coach-consistency` · 18/12/2026
+
+- Chỉ sửa frontend, E2E và [chuẩn UI](design/FRONTEND-UI-STANDARD.md). Không đổi API, DB, quyền hay SRS.
+- Mọi danh sách dùng chung `ListToolbar`: ô tìm kiếm luôn ở dòng đầu, bộ lọc có tên phía trên. Bảng sắp xếp bằng cách bấm tiêu đề cột. Ô chọn "Sắp xếp" chỉ còn trên điện thoại và ở danh sách dạng thẻ. Bảng Quản lý vừa màn 1280px, không cuộn ngang.
+- Lịch của Quản lý, HLV và Học viên dùng chung thanh điều hướng kỳ, ô lịch mới và hộp thoại chi tiết buổi. Màu thẻ buổi theo trạng thái. Đơn chờ thanh toán đã chuyển khỏi lịch của học viên.
+- Đối soát của Lễ tân có cột Ngày và lọc Từ ngày, Đến ngày. Thông báo mở đúng trang đích.
+- **Cần nhóm trưởng xác nhận:** giao diện gợi ý AI (C05, UC49) đã ẩn khỏi frontend. Backend, API, DB và SRS vẫn giữ nguyên. SRS và `screens.md` vẫn mô tả C05.
+- Chưa chạy `npm run test:integration` vì cổng 5012 và 5173 đang dùng cho stack phát triển. Cần chạy trước khi merge vì có sửa cổng HLV.
+
 ## Bàn giao nhánh `fix/scms-demo-fixes` · 17/12/2026
 
 - Kiểm tra DB demo cũ bằng [script chỉ đọc](../scripts/preview-demo-data.sql). R01 chặn tài khoản bị khóa ở cả API và giao diện. R05 cho Lễ tân đăng ký lớp hộ, không được hủy đăng ký lớp hoặc hủy đơn mua gói hộ. Học viên tự hủy và Quản lý hủy hộ theo điều kiện UC15, UC28. Quyền `enrollment.cancel` của Lễ tân chỉ dùng cho lựa chọn hoàn tiền khi trung tâm đã hủy lớp (UC33). Lịch cá nhân và biên nhận mở theo đúng lớp và đơn đã chọn. C07 gửi trong ứng dụng cho cả lớp hoặc một học viên.
