@@ -115,7 +115,7 @@ export function ReceptionOrdersReceiptsPage({
 
   const showInvoiceStatusColumn = invoices.some(inv => inv.status !== 'ISSUED' || voidedOriginalIds.has(inv.id))
   const invoiceHeaders = [
-    'Mã biên nhận', 'Ngày lập', 'Học viên', 'Nội dung', 'Số tiền',
+    'Mã biên nhận', 'Học viên', 'Nội dung', 'Số tiền', 'Ngày lập',
     ...(showInvoiceStatusColumn ? ['Trạng thái'] : []),
     'Thao tác',
   ]
@@ -125,7 +125,7 @@ export function ReceptionOrdersReceiptsPage({
     (order.status === 'PAID' && order.invoiceId && canPrintReceipt),
   )
   const orderHeaders = [
-    'Mã đơn', 'Ngày tạo', 'Học viên', 'Nội dung', 'Số tiền', 'Trạng thái',
+    'Mã đơn', 'Học viên', 'Nội dung', 'Số tiền', 'Ngày tạo', 'Trạng thái',
     ...(showOrderActions ? ['Thao tác'] : []),
   ]
 
@@ -461,7 +461,6 @@ export function ReceptionOrdersReceiptsPage({
                           {order.orderCode}
                         </button>
                       </td>
-                      <td className={`${managementCell} whitespace-nowrap`}>{formatDateVn(order.createdAt)}</td>
                       <td className={`${managementCell} whitespace-nowrap text-text-primary`}>{order.memberName}</td>
                       <td className={`${managementCell} min-w-36 max-w-72 wrap-anywhere`}>
                         {order.itemName && order.itemName !== order.orderCode ? order.itemName : '—'}
@@ -469,6 +468,7 @@ export function ReceptionOrdersReceiptsPage({
                       <td className={`${managementCell} whitespace-nowrap text-right font-medium text-text-primary`}>
                         {formatVnd(order.amount)}
                       </td>
+                      <td className={`${managementCell} whitespace-nowrap`}>{formatDateVn(order.createdAt)}</td>
                       <td className={`${managementCell} whitespace-nowrap`}>
                         <StatusDot
                           tone={statusMeta.tone === 'neutral' ? 'muted' : statusMeta.tone}
@@ -552,10 +552,10 @@ export function ReceptionOrdersReceiptsPage({
                       <td className={`${managementCell} whitespace-nowrap font-semibold tabular-nums text-text-primary`}>
                         {inv.invoiceCode}
                       </td>
-                      <td className={`${managementCell} whitespace-nowrap`}>{formatDateVn(inv.issuedAt)}</td>
                       <td className={`${managementCell} whitespace-nowrap text-text-primary`}>{inv.memberName}</td>
                       <td className={`${managementCell} min-w-36 max-w-72 wrap-anywhere`}>{inv.itemDescription}</td>
                       <td className={`${managementCell} whitespace-nowrap text-right font-medium text-text-primary`}>{formatVnd(inv.amount)}</td>
+                      <td className={`${managementCell} whitespace-nowrap`}>{formatDateVn(inv.issuedAt)}</td>
                       {showInvoiceStatusColumn && (
                         <td className={`${managementCell} whitespace-nowrap`}>
                           <StatusDot
