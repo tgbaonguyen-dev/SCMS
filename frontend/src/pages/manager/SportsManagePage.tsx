@@ -35,8 +35,9 @@ import {
   resolveUploadedImageUrl,
   uploadImageApi,
 } from '@/lib/uploads/imageUpload'
+import { formatDateVn } from '@/utils/date'
 
-const columns = ['Môn học', { label: 'Khóa học', align: 'right', className: 'hidden w-32 whitespace-nowrap sm:table-cell' }, { label: 'Trạng thái', className: 'w-44' }, { label: 'Thao tác', align: 'right', className: 'w-40' }] as const
+const columns = ['Môn học', { label: 'Mô tả', className: 'hidden lg:table-cell' }, { label: 'Khóa học', align: 'right', className: 'hidden w-32 whitespace-nowrap sm:table-cell' }, { label: 'Trạng thái', className: 'w-44' }, { label: 'Cập nhật', className: 'hidden w-32 whitespace-nowrap xl:table-cell' }, { label: 'Thao tác', align: 'right', className: 'w-40' }] as const
 
 interface SportFormProps {
   onClose: () => void
@@ -306,7 +307,7 @@ export function SportsManagePage() {
         footer={<ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />}>
         {list.data?.items.length ? list.data.items.map((sport) => (
           <tr key={sport.id} className={managementRow}>
-            <td className={`${managementCell} min-w-24`}>
+            <td className={`${managementCell} min-w-56`}>
               <div className="flex items-center gap-3">
                 <ZoomableImage src={sport.imageUrl ?? undefined} title={sport.name} className="h-12 w-[4.5rem] rounded-md" />
                 <div className="min-w-0">
@@ -317,11 +318,17 @@ export function SportsManagePage() {
                 </div>
               </div>
             </td>
+            <td className={`${managementCell} hidden max-w-xs lg:table-cell`}>
+              <p className={`line-clamp-2 break-words text-sm ${sport.description ? 'text-text-secondary' : 'text-text-muted'}`}>
+                {sport.description || 'Chưa có mô tả'}
+              </p>
+            </td>
             <td className={`${managementCell} hidden whitespace-nowrap text-right tabular-nums sm:table-cell`}>{sport.courseCount}</td>
             <td className={managementCell}>
               <StatusDot tone={sport.status === 'ACTIVE' ? 'success' : 'muted'} textClassName="whitespace-normal text-text-secondary"
                 label={sport.status === 'ACTIVE' ? 'Đang sử dụng' : 'Ngừng sử dụng'} />
             </td>
+            <td className={`${managementCell} hidden whitespace-nowrap tabular-nums xl:table-cell`}>{formatDateVn(sport.updatedAt)}</td>
             <td className={`${managementCell} whitespace-nowrap text-right max-sm:px-2`}>
               {actionsFor(sport)}
             </td>
