@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowDown, ArrowUp, BookOpen, Info, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, BookOpen, Check, Info, Pencil, Plus, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import { AiContextTrace, AiThinkingPanel } from '@/components/ai/AiThinkingPanel'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -108,6 +108,56 @@ function splitReasonCitation(reason: string): { main: string; citation: string |
     return { main: trimmed, citation: null }
   }
   return { main: match[1].trim(), citation: match[2].trim() }
+}
+
+const FLOW_STEPS = [
+  { title: 'Gửi yêu cầu', hint: 'Chọn lớp, phạm vi và nhờ AI soạn danh sách bài tập.' },
+  { title: 'Duyệt gợi ý', hint: 'Giữ, sửa hoặc xóa từng bài. AI không tự lưu gì.' },
+  { title: 'Đưa vào kế hoạch', hint: 'Lưu các bài đã chọn thành kế hoạch tập của lớp.' },
+] as const
+
+/** The three steps of the flow; `current` is 1–3, or 4 once every step is done. */
+function AiFlowSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
+  return (
+    <ol aria-label="Các bước gợi ý bài tập" className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {FLOW_STEPS.map((step, index) => {
+        const number = index + 1
+        const done = number < current
+        const active = number === current
+        return (
+          <li
+            key={step.title}
+            aria-current={active ? 'step' : undefined}
+            className={[
+              'flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors',
+              active
+                ? 'border-brand-orange/50 bg-brand-orange/[0.07]'
+                : 'border-border-default bg-bg-card',
+            ].join(' ')}
+          >
+            <span
+              className={[
+                'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-sans text-[12px] font-bold tabular-nums',
+                done
+                  ? 'bg-status-success/20 text-status-success'
+                  : active
+                    ? 'bg-brand-orange text-text-inverse'
+                    : 'bg-white/[0.06] text-text-muted',
+              ].join(' ')}
+            >
+              {done ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : number}
+            </span>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className={['font-sans text-[13px] font-semibold', active || done ? 'text-text-primary' : 'text-text-secondary'].join(' ')}>
+                {step.title}
+              </span>
+              <span className="font-sans text-[12px] leading-[1.45] text-text-muted">{step.hint}</span>
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
 }
 
 /**
@@ -1069,6 +1119,8 @@ export function CoachAiRecommendationPage({
   }
 
   const filteredHistory = historyItems
+  const flowStep: 1 | 2 | 3 | 4 =
+    activeRec?.status === AI_RECOMMENDATION_STATUS.Completed ? (activeRec.appliedPlanId ? 4 : 2) : 1
   // Based on the server page cursor, not on the item count (which a duplicate/shifted record could skew).
   const hasMoreHistory = historyPage * HISTORY_PAGE_SIZE < historyTotal
 
@@ -1153,6 +1205,8 @@ export function CoachAiRecommendationPage({
         </div>
       )}
 
+      {activeTab === 'workspace' && <AiFlowSteps current={flowStep} />}
+
       {activeTab === 'workspace' ? (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)] [&>*]:min-w-0 wrap-anywhere">
           {/* Left Panel: Request Configuration */}
@@ -1161,10 +1215,13 @@ export function CoachAiRecommendationPage({
             onSubmit={handleCreateRecommendation}
             className="flex flex-col gap-4 self-start rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col gap-1">
               <h2 className="text-section-heading font-semibold text-text-primary">
                 Yêu cầu gợi ý AI
               </h2>
+              <p className="font-sans text-[13px] leading-[1.5] text-text-muted">
+                Chọn lớp và đối tượng, AI sẽ soạn danh sách bài tập để bạn duyệt.
+              </p>
             </div>
 
             {requestError && (
@@ -1326,7 +1383,7 @@ export function CoachAiRecommendationPage({
             {/* 3D audience & session filters */}
             <div className="flex flex-col gap-2.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
               <span className="font-sans text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
-                Tùy chỉnh đối tượng & buổi tập
+                Tinh chỉnh buổi tập (không bắt buộc)
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <label className="flex min-w-0 flex-col gap-1">
@@ -1396,8 +1453,8 @@ export function CoachAiRecommendationPage({
                 </label>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-sans text-xs font-medium text-text-secondary">Số bài tập</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span className="whitespace-nowrap font-sans text-xs font-medium text-text-secondary">Số bài tập</span>
                 <div className="flex items-center gap-1">
                   {[3, 4, 5, 6, 7, 8, 9, 10].map((n) => {
                     const active = exerciseCount === String(n)
@@ -1509,26 +1566,43 @@ export function CoachAiRecommendationPage({
                 }
               />
             ) : !activeRec ? (
-              <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/70 p-8 text-center backdrop-blur-md">
-                <p className="text-section-heading font-semibold text-text-primary">
-                  Chưa mở gợi ý nào
-                </p>
-                <p className="max-w-[460px] font-sans text-[13px] leading-[1.6] text-text-secondary">
-                  Gửi yêu cầu mới hoặc mở một kết quả trong <strong>Lịch sử gợi ý</strong>.
-                </p>
+              <div className="flex flex-col gap-5 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/70 p-6 backdrop-blur-md">
+                <div className="flex flex-col gap-1">
+                  <p className="text-section-heading font-semibold text-text-primary">
+                    Bắt đầu bằng việc gửi một yêu cầu
+                  </p>
+                  <p className="max-w-[560px] font-sans text-[13px] leading-[1.6] text-text-secondary">
+                    Kết quả của AI sẽ hiện ở đây để bạn duyệt. Bạn cũng có thể mở lại một kết quả cũ trong{' '}
+                    <strong>Lịch sử gợi ý</strong>.
+                  </p>
+                </div>
+                <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {[
+                    ['AI gợi ý', 'Dựa trên mục tiêu, cấp độ và kết quả gần nhất của học viên, đã ẩn danh.'],
+                    ['Bạn quyết định', 'Xem lý do và nguồn giáo trình của từng bài, rồi giữ, sửa hoặc xóa.'],
+                    ['Lưu vào kế hoạch', 'Chỉ những bài bạn giữ lại mới được đưa vào kế hoạch tập.'],
+                  ].map(([title, text]) => (
+                    <li key={title} className="flex flex-col gap-1 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3.5">
+                      <span className="font-sans text-[13px] font-semibold text-text-primary">{title}</span>
+                      <span className="font-sans text-[12px] leading-[1.5] text-text-muted">{text}</span>
+                    </li>
+                  ))}
+                </ul>
                 {historyItems.some((item) => item.classId === selectedClassId && item.status === AI_RECOMMENDATION_STATUS.Completed) && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => {
-                      const latestCompleted = historyItems.find(
-                        (item) => item.classId === selectedClassId && item.status === AI_RECOMMENDATION_STATUS.Completed,
-                      )
-                      if (latestCompleted) openRecommendationForReview(latestCompleted)
-                    }}
-                  >
-                    MỞ LẦN GỢI Ý GẦN NHẤT
-                  </Button>
+                  <div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        const latestCompleted = historyItems.find(
+                          (item) => item.classId === selectedClassId && item.status === AI_RECOMMENDATION_STATUS.Completed,
+                        )
+                        if (latestCompleted) openRecommendationForReview(latestCompleted)
+                      }}
+                    >
+                      MỞ LẦN GỢI Ý GẦN NHẤT
+                    </Button>
+                  </div>
                 )}
               </div>
             ) : activeRec.status === AI_RECOMMENDATION_STATUS.Failed ? (
@@ -1548,8 +1622,8 @@ export function CoachAiRecommendationPage({
                 </div>
               </div>
             ) : activeRec.appliedPlanId ? (
-              <section className="min-w-0 space-y-3 rounded-lg border border-border-divider p-5">
-                <h3 data-testid="ai-already-applied" className="font-semibold">
+              <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-status-success/30 bg-bg-card p-5 backdrop-blur-md">
+                <h3 data-testid="ai-already-applied" className="text-section-heading font-semibold text-text-primary">
                   Đã áp dụng vào kế hoạch #{activeRec.appliedPlanId} · {activeRec.className}
                 </h3>
                   {appliedResult && (
@@ -1577,10 +1651,20 @@ export function CoachAiRecommendationPage({
                     </div>
                   )}
 
-                <ol className="list-decimal space-y-2 pl-5">
-                  {editableExercises.map(ex => <li key={ex.id}>{ex.name} · {ex.setsOrDuration}</li>)}
+                <ol className="flex flex-col overflow-hidden rounded-lg border border-border-default">
+                  {editableExercises.map((ex, index) => (
+                    <li key={ex.id} className="flex items-center gap-3 border-b border-border-default px-4 py-2.5 font-sans text-[13px] last:border-b-0">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[12px] font-semibold tabular-nums text-text-secondary">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 text-text-primary">{ex.name}</span>
+                      <span className="shrink-0 text-text-muted">{ex.setsOrDuration}</span>
+                    </li>
+                  ))}
                 </ol>
-                <Button type="button" variant="secondary" onClick={() => setActiveRec(null)}>Đóng</Button>
+                <div>
+                  <Button type="button" variant="secondary" onClick={() => setActiveRec(null)}>Tạo gợi ý mới</Button>
+                </div>
               </section>
             ) : (
               <>

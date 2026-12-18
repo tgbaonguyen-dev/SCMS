@@ -16,6 +16,7 @@
 export const SHARED_SPECS = {
   readOnly: [
     'coach-sent-tickets.spec.ts',
+    'coach-ai-flow-steps.spec.ts',
     'coach-plan-detail.spec.ts',
   'manager-classes-table.spec.ts',
   'coach-session-single-page.spec.ts',
