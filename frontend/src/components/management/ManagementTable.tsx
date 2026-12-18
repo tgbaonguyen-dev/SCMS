@@ -44,7 +44,7 @@ export function TableIconAction({
           ? 'bg-transparent text-text-muted hover:bg-status-danger/15 hover:text-status-danger'
           : tone === 'accent'
             ? 'bg-brand-orange/15 text-brand-orange hover:bg-brand-orange hover:text-text-inverse'
-            : 'bg-transparent text-text-muted hover:bg-white/[0.08] hover:text-white',
+            : 'bg-transparent text-text-muted group-hover/row:text-text-primary hover:bg-white/[0.08] hover:text-white',
         className,
       )}
       {...props}
@@ -92,6 +92,7 @@ export function ManagementTable({
           stickyActions && [
             '[&_tr>:last-child:not([colspan])]:sticky [&_tr>:last-child:not([colspan])]:right-0',
             '[&_thead_th:last-child]:bg-bg-table-head [&_tbody_td:last-child:not([colspan])]:bg-bg-table',
+            '[&_tbody_tr:hover>td:last-child:not([colspan])]:bg-[image:linear-gradient(rgb(255_255_255/0.03),rgb(255_255_255/0.03))]',
           ].join(' '),
         )}>
           <thead className="bg-bg-table-head text-xs text-text-secondary">
