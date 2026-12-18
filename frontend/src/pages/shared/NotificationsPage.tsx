@@ -17,6 +17,7 @@ import {
   markNotificationReadApi,
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
+import { resolveNotificationTarget } from '@/features/notifications/notificationTarget'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { InternalPortalLayout } from '@/layouts/DashboardLayout/InternalPortalLayout'
@@ -200,13 +201,15 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     }
   }
 
+  const openTarget = (item: NotificationItemDto) =>
+    session?.user ? resolveNotificationTarget(item, session.user.role) : undefined
+
   const handleItemOpen = async (item: NotificationItemDto) => {
     if (!item.isRead) {
       await handleMarkRead(item)
     }
-    if (item.link && item.link.startsWith('/')) {
-      onNavigate(item.link)
-    }
+    const target = openTarget(item)
+    if (target) onNavigate(target)
   }
 
 
@@ -301,7 +304,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                   onClick={() => {
                     void handleItemOpen(item)
                   }}
-                  className={`flex cursor-pointer flex-col justify-between gap-[12px] rounded-[4px] px-[14px] py-[16px] transition-colors sm:flex-row sm:items-center ${
+                  className={`flex ${openTarget(item) || !item.isRead ? 'cursor-pointer' : 'cursor-default'} flex-col justify-between gap-[12px] rounded-[4px] px-[14px] py-[16px] transition-colors sm:flex-row sm:items-center ${
                     item.isRead
                       ? 'hover:bg-white/[0.03]'
                       : 'bg-[rgba(255,122,0,0.08)] hover:bg-[rgba(255,122,0,0.12)]'
@@ -349,7 +352,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                         Đánh dấu đã đọc
                       </Button>
                     )}
-                    {item.link && item.link.startsWith('/') && (
+                    {openTarget(item) && (
                       <Button
                         type="button"
                         variant="primary"

@@ -647,7 +647,7 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
-      return <MySupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return <MySupportTicketsPage key={currentUrl} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.HOME:
       if (!isAuthenticated) {
@@ -726,7 +726,7 @@ export function AppRouter() {
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
       if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
-      let content = Page ? <Page /> : (
+      let content = Page ? <Page key={currentUrl} /> : (
         <h1 className="font-sans text-[28px] font-bold leading-tight sm:text-[36px]">
           Xin chào, {session.user.fullName}
         </h1>
@@ -734,7 +734,7 @@ export function AppRouter() {
       if (pathname === ROUTES.COACH.HOME) {
         content = <CoachHomePage coachName={session.user.fullName} onNavigate={navigate} />
       } else if (pathname === ROUTES.COACH.SUPPORT) {
-        content = <CoachSupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+        content = <CoachSupportTicketsPage key={currentUrl} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === '/coach/schedule') {
         content = <CoachSchedulePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.COACH.CLASSES) {

@@ -1,5 +1,6 @@
 import { filterRow } from '@/components/ui/PortalFilters'
 import { TicketImages } from '@/features/support/components/TicketImages'
+import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { useCallback, useRef, useState, type FormEvent, type Ref } from 'react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -354,7 +355,10 @@ export function SupportQueuePage() {
   const [status, setStatus] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
-  const [selectedId, setSelectedId] = useState<number>()
+  const [selectedId, setSelectedId] = useState<number | undefined>(() => {
+    const fromLink = readTicketParam()
+    return fromLink ? Number(fromLink) : undefined
+  })
   const detailRef = useRef<HTMLElement>(null)
   const load = useCallback(
     (signal: AbortSignal) =>

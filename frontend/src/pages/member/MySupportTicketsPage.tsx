@@ -2,6 +2,7 @@ import { ManagementPagination } from '@/components/management/ManagementTable'
 import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
 import type { TicketImage } from '@/features/support/types/support.types'
+import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -356,7 +357,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all')
   const [categoryFilter, setCategoryFilter] = useState<'all' | TicketCategory>('all')
   const [page, setPage] = useState(1)
-  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null)
+  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(() => readTicketParam() ?? null)
   const [replyDraftByTicket, setReplyDraftByTicket] = useState<Record<string, string>>({})
   const [replyErrorByTicket, setReplyErrorByTicket] = useState<Record<string, string>>({})
   const [threadVersionByTicket, setThreadVersionByTicket] = useState<Record<string, number>>({})

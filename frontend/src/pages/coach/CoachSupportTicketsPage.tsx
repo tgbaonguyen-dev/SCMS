@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { StatusFilter } from '@/components/management/StatusFilter'
 import { Eye } from 'lucide-react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -203,7 +204,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
 }) {
   const [status, setStatus] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [selected, setSelected] = useState<SupportTicket>()
+  const [selectedId, setSelectedId] = useState<string | undefined>(readTicketParam)
 
   // `reloadKey` makes the loader a new function, so a reply refreshes the list status.
   const load = useCallback((signal: AbortSignal) => {
@@ -212,6 +213,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
   }, [reloadKey])
   const { resource, retry } = useManagementQuery(load)
   const all = resource.status === 'ready' ? resource.data : []
+  const selected = selectedId ? all.find((ticket) => ticket.id === selectedId) : undefined
   const rows = all.filter((ticket) =>
     !status || STATUS_CODE[ticket.status] === status)
   const isFiltered = Boolean(status)
@@ -242,7 +244,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
                     <TableActionGroup>
                       <TableIconAction label={`Xem phiếu ${ticket.ticketCode}`}
                         icon={<Eye className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => setSelected(ticket)} />
+                        onClick={() => setSelectedId(ticket.id)} />
                     </TableActionGroup>
                   </td>
                 </tr>
@@ -257,7 +259,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
         </PaginatedRows>
       </div>
       {selected && (
-        <TicketThreadDialog ticket={selected} onClose={() => setSelected(undefined)}
+        <TicketThreadDialog ticket={selected} onClose={() => setSelectedId(undefined)}
           onChanged={() => setReloadKey((previous) => previous + 1)} />
       )}
     </CoachPortalLayout>

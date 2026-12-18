@@ -7,6 +7,8 @@ import {
   markNotificationReadApi,
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
+import { resolveNotificationTarget } from '@/features/notifications/notificationTarget'
+import { useAuth } from '@/hooks/useAuth'
 import { formatDateTimeVn } from '@/utils/date'
 
 export interface NotificationBellDropdownProps {
@@ -24,6 +26,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const role = useAuth().session?.user.role
 
   const loadNotifications = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -90,7 +93,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
       }
     }
     setOpen(false)
-    const target = item.link && item.link.startsWith('/') ? item.link : ROUTES.SHARED.NOTIFICATIONS
+    const target = (role && resolveNotificationTarget(item, role)) || ROUTES.SHARED.NOTIFICATIONS
     onNavigate(target)
   }
 
