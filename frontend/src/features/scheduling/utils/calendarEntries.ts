@@ -2,12 +2,10 @@ import type { CalendarEntry } from '@/features/scheduling/components/WeekCalenda
 import type { RoomClosureDto } from '@/features/catalog/types/closure.types'
 import type { CalendarSession } from '@/features/scheduling/types/classManagement.types'
 import { formatTimeRange, statusTone } from '@/features/scheduling/utils/classSchedule'
-import { type CalendarTheme, getSportTheme } from '@/features/scheduling/utils/sportTheme'
+import { BLOCKED_COLOR, sessionColor } from '@/features/scheduling/utils/sessionColor'
 import { addDaysIso, todayIsoVn } from '@/utils/date'
 import { CLOSURE_TYPE_META, SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
 
-/** Figma 150:307 maintenance block. */
-export const BLOCKED_THEME: CalendarTheme = { dotColor: '#f05959' }
 
 const dayStart = (dateIso: string) => Date.parse(`${dateIso}T00:00:00+07:00`)
 const minutesIn = (dateIso: string, instant: string) =>
@@ -33,7 +31,7 @@ export function sessionEntry(
     meta: view === 'room' ? session.roomName : session.coachName,
     note,
     status,
-    theme: cancelled ? BLOCKED_THEME : getSportTheme(session.sportName),
+    color: sessionColor(session.status),
     cancelled,
     label: [formatTimeRange(session.startsAt, session.endsAt), session.className, session.roomName, session.coachName, note, status?.label]
       .filter(Boolean).join(' · '),
@@ -62,7 +60,7 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
           title: type,
           meta: closure.roomName,
           note: closure.reason || (startMinutes === 0 && endMinutes === 1440 ? hours : undefined),
-          theme: BLOCKED_THEME,
+          color: BLOCKED_COLOR,
           label: `Khóa phòng ${closure.roomName} · ${type} · ${hours}${closure.reason ? ` · ${closure.reason}` : ''}`,
         }
       }))
@@ -70,13 +68,3 @@ export function closureEntries(closures: RoomClosureDto[], weekStart: string): C
 
 export const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
-
-/** Legend of the sports actually on screen; sports sharing a colour share one entry. */
-export function sportLegend(sessions: CalendarSession[]): { color: string; label: string }[] {
-  const byColor = new Map<string, Set<string>>()
-  for (const session of sessions) {
-    const color = getSportTheme(session.sportName).dotColor
-    byColor.set(color, (byColor.get(color) ?? new Set()).add(session.sportName))
-  }
-  return [...byColor].map(([color, names]) => ({ color, label: [...names].sort((a, b) => a.localeCompare(b, 'vi')).join(', ') }))
-}

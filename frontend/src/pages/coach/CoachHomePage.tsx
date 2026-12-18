@@ -21,8 +21,7 @@ import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavi
 import { SessionDetailDialog } from '@/features/scheduling/components/SessionDetailDialog'
 import { statusTone } from '@/features/scheduling/utils/classSchedule'
 import { SESSION_STATUS_META, getEnumMeta } from '@/utils/enumLabels'
-import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
-import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
+import { sessionColor } from '@/features/scheduling/utils/sessionColor'
 import {
   listStaffClassesWithDetailsApi,
   type StaffClassDetailDto,
@@ -177,7 +176,7 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
           meta: roomLabel,
           note,
           status: { label: statusMeta.label, tone: statusTone(statusMeta) },
-          theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
+          color: sessionColor(ses.status),
           cancelled,
           label: `${cls.name} Buổi #${ses.seqNo} · ${timeRange} · ${roomLabel}${note ? ` · ${note}` : ''}`,
           onSelect: () => setOpened({ classId: cls.id, sessionId: ses.id }),
@@ -345,11 +344,9 @@ export function CoachHomePage({ coachName, onNavigate }: CoachHomePageProps) {
         const cls = opened && classes.find((item) => item.id === opened.classId)
         const ses = cls?.sessions.find((item) => item.id === opened?.sessionId)
         if (!cls || !ses) return null
-        const cancelled = (ses.status ?? '').toUpperCase() === 'CANCELLED'
         const meta = getEnumMeta(SESSION_STATUS_META, ses.status ?? '')
         return (
           <SessionDetailDialog title={`${cls.name} · Buổi ${ses.seqNo}`} sportName={cls.sportName ?? 'Lớp học'}
-            sportColor={cancelled ? BLOCKED_THEME.dotColor : getSportTheme(cls.sportName ?? '').dotColor}
             status={{ label: meta.label, tone: statusTone(meta) }}
             rows={[
               { label: 'Ngày & giờ', value: <span className="whitespace-nowrap tabular-nums">{formatDateVn(ses.startsAt)} · {formatTimeVn(ses.startsAt)}–{formatTimeVn(ses.endsAt)}</span> },

@@ -13,12 +13,11 @@ import { DetailPanelSkeleton, TableCardSkeleton } from '@/components/ui/Skeleton
 import { ROUTES } from '@/config/routes'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import { WeekCalendar, type CalendarEntry } from '@/features/scheduling/components/WeekCalendar'
-import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
+import { sessionColor } from '@/features/scheduling/utils/sessionColor'
 import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
 import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
 import { statusTone } from '@/features/scheduling/utils/classSchedule'
 import { SESSION_STATUS_META } from '@/utils/enumLabels'
-import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import {
   getClassMessagesApi,
   getCoachReviewSummaryApi,
@@ -494,7 +493,7 @@ export function SessionTrainingWorkspacePage({
             meta: roomLabel,
             note,
             status: statusMeta ? { label: statusMeta.label, tone: statusTone(statusMeta) } : undefined,
-            theme: cancelled ? BLOCKED_THEME : getSportTheme(cls.sportName ?? ''),
+            color: sessionColor(ses.status),
             cancelled,
             selected: String(ses.id) === selectedSessionId,
             label: `${cls.name} Buổi #${ses.seqNo} · ${timeRange} · ${roomLabel}${note ? ` · ${note}` : ''}`,

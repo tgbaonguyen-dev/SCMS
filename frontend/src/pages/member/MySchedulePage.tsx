@@ -26,13 +26,12 @@ import type {
 } from '@/features/scheduling/types/scheduling.types'
 import { statusTone } from '@/features/scheduling/utils/classSchedule'
 import { SESSION_STATUS_META } from '@/utils/enumLabels'
-import { BLOCKED_THEME } from '@/features/scheduling/utils/calendarEntries'
+import { sessionColor } from '@/features/scheduling/utils/sessionColor'
 import {
   cancelRefundPolicy,
   describeCancelOutcome,
   type CancelOutcome,
 } from '@/features/scheduling/utils/enrollmentCancelPolicy'
-import { getSportTheme } from '@/features/scheduling/utils/sportTheme'
 import { useMemberPortal } from '@/hooks/useMemberPortal'
 import { useToast } from '@/hooks/useToast'
 import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout'
@@ -169,7 +168,7 @@ export function MySchedulePage({
           meta: `${session.startTime} · ${session.roomName}`,
           note,
           status: status ? { label: status.label, tone: statusTone(status) } : undefined,
-          theme: isCancelled ? BLOCKED_THEME : getSportTheme(session.sportName),
+          color: sessionColor(session.status),
           cancelled: isCancelled,
           selected: selectedSessionId === session.id,
           onSelect: () => setSelectedSessionId(session.id),
@@ -505,9 +504,7 @@ export function MySchedulePage({
                       style={{
                         backgroundColor: day.isSelected
                           ? '#080808'
-                          : s.status === 'Cancelled'
-                            ? BLOCKED_THEME.dotColor
-                            : getSportTheme(s.sportName).dotColor,
+                          : sessionColor(s.status),
                       }}
                     />
                   ))}
@@ -585,7 +582,6 @@ export function MySchedulePage({
                       </p>
                     ) : (
                       shiftSessions.map((session) => {
-                        const theme = getSportTheme(session.sportName)
                         const isSelected = selectedSession?.id === session.id
                         const isCancelled = session.status === 'Cancelled'
                         return (
@@ -604,9 +600,7 @@ export function MySchedulePage({
                               <span
                                 aria-hidden="true"
                                 className="h-[38px] w-[4px] shrink-0 rounded-full"
-                                style={{
-                                  backgroundColor: isCancelled ? BLOCKED_THEME.dotColor : theme.dotColor,
-                                }}
+                                style={{ backgroundColor: sessionColor(session.status) }}
                               />
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -662,7 +656,7 @@ export function MySchedulePage({
               endMinutes: timeToMinutes(session.endTime) ?? 0,
               title: session.className.split('—')[0]?.trim() ?? session.className,
               meta: session.roomName,
-              theme: getSportTheme(session.sportName),
+              color: sessionColor(session.status),
               cancelled: session.status === 'Cancelled',
               status: (() => {
                 const meta = SESSION_STATUS_META[session.status.toUpperCase()]
@@ -709,7 +703,6 @@ export function MySchedulePage({
               ) : (
                 <div className="flex flex-col divide-y divide-white/[0.06]">
                   {pageRows.map((session) => {
-                    const theme = getSportTheme(session.sportName)
                     const isSelected = selectedSession?.id === session.id
                     const isCancelled = session.status === 'Cancelled'
                     return (
@@ -725,7 +718,7 @@ export function MySchedulePage({
                         <div className="flex items-center gap-3">
                           <span
                             className="h-[34px] w-[4px] shrink-0 rounded-full"
-                            style={{ backgroundColor: isCancelled ? BLOCKED_THEME.dotColor : theme.dotColor }}
+                            style={{ backgroundColor: sessionColor(session.status) }}
                           />
                           <div>
                             <p
@@ -792,7 +785,6 @@ export function MySchedulePage({
         <SessionDetailDialog
           title={selectedSession.className}
           sportName={`${selectedSession.sportName} · Buổi ${selectedSession.sessionNumber}`}
-          sportColor={selectedSession.status === 'Cancelled' ? BLOCKED_THEME.dotColor : getSportTheme(selectedSession.sportName).dotColor}
           status={(() => {
             const meta = SESSION_STATUS_META[selectedSession.status.toUpperCase()]
             return meta ? { label: meta.label, tone: statusTone(meta) } : undefined

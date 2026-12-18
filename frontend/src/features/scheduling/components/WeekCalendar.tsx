@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { Moon, Sun, Sunrise, type LucideIcon } from 'lucide-react'
 import { StatusDot, type StatusDotTone } from '@/components/domain/StatusDot'
-import type { CalendarTheme } from '@/features/scheduling/utils/sportTheme'
 import { cn } from '@/utils/cn'
 import { addDaysIso, formatDateVn, formatWeekdayVn } from '@/utils/date'
 
@@ -18,7 +17,8 @@ export interface CalendarEntry {
   note?: string
   /** Session state, shown as a coloured dot + label. */
   status?: { label: string; tone: StatusDotTone }
-  theme: CalendarTheme
+  /** Colour of the left edge: the status colour of the session, red for a room closure. */
+  color: string
   /** Full description for assistive technology. */
   label: string
   cancelled?: boolean
@@ -88,7 +88,7 @@ function SessionCard({ entry, compact = false }: { entry: CalendarEntry; compact
           'absolute bottom-0 left-0 top-0 w-1 rounded-l-lg transition-opacity',
           entry.cancelled && 'opacity-50',
         )}
-        style={{ backgroundColor: entry.theme.dotColor }}
+        style={{ backgroundColor: entry.color }}
       />
       <span
         className={cn(
