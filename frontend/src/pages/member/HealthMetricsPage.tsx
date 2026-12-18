@@ -150,42 +150,31 @@ function cleanMeasurementNote(note?: string): string | null {
   return trimmed
 }
 
+/** The unit sits in the row label, so the value cells hold the number only. */
 const MEASUREMENT_TABLE_ROWS: ReadonlyArray<{
   label: string
+  unit?: string
   format: (rec: BodyMeasurementRecord) => string | null
 }> = [
-  { label: 'Cân nặng', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg} kg` : null) },
-  { label: 'Chiều cao', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm} cm` : null) },
+  { label: 'Cân nặng', unit: 'kg', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg}` : null) },
+  { label: 'Chiều cao', unit: 'cm', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm}` : null) },
   { label: 'BMI', format: (rec) => (rec.bmi !== undefined ? rec.bmi.toFixed(1) : null) },
-  { label: '% Mỡ', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}%` : null) },
-  {
-    label: 'Cơ xương',
-    format: (rec) => (rec.skeletalMuscleKg !== undefined ? `${rec.skeletalMuscleKg} kg` : null),
-  },
-  {
-    label: 'Mỡ nội tạng',
-    format: (rec) => (rec.visceralFat !== undefined ? `${rec.visceralFat}` : null),
-  },
-  { label: 'BMR', format: (rec) => (rec.bmrKcal !== undefined ? `${rec.bmrKcal} kcal` : null) },
-  { label: 'Eo', format: (rec) => (rec.waistCm !== undefined ? `${rec.waistCm} cm` : null) },
-  { label: 'Hông', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm} cm` : null) },
-  {
-    label: 'WHR',
-    format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null),
-  },
-  { label: 'Ngực', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm} cm` : null) },
-  { label: 'Bắp tay', format: (rec) => (rec.bicepCm !== undefined ? `${rec.bicepCm} cm` : null) },
-  { label: 'Đùi', format: (rec) => (rec.thighCm !== undefined ? `${rec.thighCm} cm` : null) },
-  {
-    label: 'Nhịp tim nghỉ',
-    format: (rec) => (rec.restingHr !== undefined ? `${rec.restingHr} bpm` : null),
-  },
+  { label: 'Mỡ cơ thể', unit: '%', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}` : null) },
+  { label: 'Cơ xương', unit: 'kg', format: (rec) => (rec.skeletalMuscleKg !== undefined ? `${rec.skeletalMuscleKg}` : null) },
+  { label: 'Mỡ nội tạng', format: (rec) => (rec.visceralFat !== undefined ? `${rec.visceralFat}` : null) },
+  { label: 'BMR', unit: 'kcal', format: (rec) => (rec.bmrKcal !== undefined ? `${rec.bmrKcal}` : null) },
+  { label: 'Eo', unit: 'cm', format: (rec) => (rec.waistCm !== undefined ? `${rec.waistCm}` : null) },
+  { label: 'Hông', unit: 'cm', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm}` : null) },
+  { label: 'WHR', format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null) },
+  { label: 'Ngực', unit: 'cm', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm}` : null) },
+  { label: 'Bắp tay', unit: 'cm', format: (rec) => (rec.bicepCm !== undefined ? `${rec.bicepCm}` : null) },
+  { label: 'Đùi', unit: 'cm', format: (rec) => (rec.thighCm !== undefined ? `${rec.thighCm}` : null) },
+  { label: 'Nhịp tim nghỉ', unit: 'bpm', format: (rec) => (rec.restingHr !== undefined ? `${rec.restingHr}` : null) },
   {
     label: 'Huyết áp',
+    unit: 'mmHg',
     format: (rec) =>
-      rec.systolicBp !== undefined && rec.diastolicBp !== undefined
-        ? `${rec.systolicBp}/${rec.diastolicBp} mmHg`
-        : null,
+      rec.systolicBp !== undefined && rec.diastolicBp !== undefined ? `${rec.systolicBp}/${rec.diastolicBp}` : null,
   },
 ]
 
@@ -1317,7 +1306,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                           scope="row"
                           className="sticky left-0 z-10 whitespace-nowrap bg-[#0b0d12] px-4 py-3 text-left font-medium text-text-secondary"
                         >
-                          {row.label}
+                          {row.unit ? `${row.label} (${row.unit})` : row.label}
                         </th>
                         {pageRows.map((rec) => {
                           const value = row.format(rec)

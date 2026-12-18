@@ -326,15 +326,15 @@ test.describe('Member Portal Polish (M01-M13)', () => {
     await expect(colHeaders.nth(1)).toContainText('15/12/2026')
     await expect(colHeaders.nth(2)).toContainText('10/12/2026')
     await expect(table.locator('tbody th[scope="row"]')).toHaveText([
-      'Cân nặng',
-      'Chiều cao',
+      'Cân nặng (kg)',
+      'Chiều cao (cm)',
       'BMI',
-      '% Mỡ',
+      'Mỡ cơ thể (%)',
       'WHR',
       'Ghi chú',
     ])
     const weightRowCells = table.locator('tbody tr').filter({ hasText: 'Cân nặng' }).locator('td')
-    await expect(weightRowCells).toHaveText(['71.2 kg', '71.6 kg'])
+    await expect(weightRowCells).toHaveText(['71.2', '71.6'])
     await expect(table.getByText('Đo trước bữa sáng')).toBeVisible()
     await expect(summary.locator(':scope > div > span')).toHaveCount(5)
     for (const width of [1600, 390]) {
