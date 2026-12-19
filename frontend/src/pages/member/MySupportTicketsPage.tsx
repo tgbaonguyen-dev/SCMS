@@ -12,6 +12,7 @@ import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
+import { useTicketChanges } from '@/features/support/hooks/useTicketChanges'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
   getSupportTicketsApi,
@@ -207,7 +208,7 @@ function TicketCard({
       {!isExpanded && latestReply ? (
         <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
           <span className="font-semibold text-text-primary">
-            {latestReply.authorRole} {latestReply.authorName}:
+            {latestReply.authorName} · {latestReply.authorRole}:
           </span>{' '}
           {latestReply.content}
         </p>
@@ -215,7 +216,7 @@ function TicketCard({
 
       {isExpanded ? (
         <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-3">
-          {thread.isLoading && (
+          {thread.isLoading && !detail && (
             <ListRowsSkeleton rows={3} label="Đang tải chuỗi phản hồi..." />
           )}
           {thread.error && (
@@ -254,7 +255,7 @@ function TicketCard({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-sans text-[12px] font-semibold text-text-primary">
-                          {reply.authorRole} {reply.authorName}
+                          {reply.authorName} · {reply.authorRole}
                         </span>
                         <span className="shrink-0 whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                           {formatDateTimeVn(reply.createdAtIso)}
@@ -268,7 +269,7 @@ function TicketCard({
                 </div>
               ) : (
                 <p className="font-sans text-[12px] italic text-text-muted">
-                  Chưa có phản hồi từ lễ tân.
+                  Chưa có phản hồi.
                 </p>
               )}
             </>
@@ -291,7 +292,7 @@ function TicketCard({
                 disabled={isSending}
                 value={draft}
                 onChange={(e) => onDraftChange(e.target.value)}
-                placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
+                placeholder="Bổ sung thông tin hoặc gửi phản hồi cho bộ phận hỗ trợ…"
                 className="w-full resize-y rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3 font-sans text-[13px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -465,11 +466,12 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   // Each read aborts its predecessor, so an older response is never applied.
   const refresh = (ticketId = expandedTicketId) => {
     if (env.useMockApi) return
-    list.retry()
+    list.refresh()
     if (ticketId) {
       setThreadVersionByTicket((prev) => ({ ...prev, [ticketId]: (prev[ticketId] ?? 0) + 1 }))
     }
   }
+  useTicketChanges(() => refresh())
   const hiddenDraftTicketId =
     expandedTicketId &&
     replyDraftByTicket[expandedTicketId]?.trim() &&
@@ -637,7 +639,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     <MemberPortalLayout
       activeNav="support"
       title="Phiếu Hỗ Trợ"
-      subtitle="Gửi yêu cầu tới lễ tân và theo dõi phản hồi."
+      subtitle="Lễ tân hoặc quản lý sẽ tiếp nhận và xử lý yêu cầu của bạn."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >

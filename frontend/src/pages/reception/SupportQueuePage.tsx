@@ -12,6 +12,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { MANAGEMENT_PAGE_SIZE, type ManagementResource } from '@/features/management/managementQuery'
+import { useTicketChanges } from '@/features/support/hooks/useTicketChanges'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
   getSupportTicketDetailApi,
@@ -373,7 +374,7 @@ export function SupportQueuePage() {
       ),
     [status, category, page],
   )
-  const { resource, retry } = useManagementQuery(load)
+  const { resource, retry, refresh: refreshList } = useManagementQuery(load)
   const data = resource.status === 'ready' ? resource.data : undefined
   const loadDetail = useCallback(
     (signal: AbortSignal) => getSupportTicketDetailApi(selectedId!, signal),
@@ -397,9 +398,10 @@ export function SupportQueuePage() {
   }
 
   function refresh() {
-    retry()
-    if (selectedId !== undefined) detail.retry()
+    refreshList()
+    if (selectedId !== undefined) detail.refresh()
   }
+  useTicketChanges(refresh)
 
   return (
     <>

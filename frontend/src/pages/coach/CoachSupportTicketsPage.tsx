@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { StatusFilter } from '@/components/management/StatusFilter'
 import { Eye } from 'lucide-react'
@@ -13,6 +13,7 @@ import {
   TableIconAction,
 } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
+import { useTicketChanges } from '@/features/support/hooks/useTicketChanges'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { Button } from '@/components/ui/Button'
 import { ListRowsSkeleton } from '@/components/ui/Skeleton'
@@ -50,13 +51,13 @@ const STATUS_TONE: Record<TicketStatus, 'info' | 'warning' | 'success'> = {
   [TICKET_STATUS.Done]: 'success',
 }
 
-function TicketThreadDialog({ ticket, onClose, onChanged }: {
+function TicketThreadDialog({ ticket, version, onClose, onChanged }: {
+  version: number
   ticket: SupportTicket
   onClose: () => void
   onChanged: () => void
 }) {
   const { showToast } = useToast()
-  const [version, setVersion] = useState(0)
   const [draft, setDraft] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [sendError, setSendError] = useState<string>()
@@ -80,7 +81,6 @@ function TicketThreadDialog({ ticket, onClose, onChanged }: {
     try {
       await replySupportTicketApi(ticket.id, trimmed)
       setDraft('')
-      setVersion((previous) => previous + 1)
       onChanged()
       showToast({ variant: 'success', title: 'Đã gửi phản hồi' })
     } catch (error) {
@@ -106,7 +106,7 @@ function TicketThreadDialog({ ticket, onClose, onChanged }: {
           </p>
         ) : null}
 
-        {thread.isLoading && <ListRowsSkeleton rows={3} label="Đang tải chi tiết phiếu..." />}
+        {thread.isLoading && !detail && <ListRowsSkeleton rows={3} label="Đang tải chi tiết phiếu..." />}
         {thread.error && (
           <InlineBanner variant="error" title="Không tải được chi tiết phiếu" description={thread.error}
             actionLabel="Thử lại" onAction={thread.reload} />
@@ -212,12 +212,12 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
   const [reloadKey, setReloadKey] = useState(0)
   const [selectedId, setSelectedId] = useState<string | undefined>(readTicketParam)
 
-  // `reloadKey` makes the loader a new function, so a reply refreshes the list status.
-  const load = useCallback((signal: AbortSignal) => {
-    void reloadKey
-    return loadAllTickets(signal)
-  }, [reloadKey])
-  const { resource, retry } = useManagementQuery(load)
+  const { resource, retry, refresh } = useManagementQuery(loadAllTickets)
+  function refreshTickets() {
+    refresh()
+    setReloadKey(previous => previous + 1)
+  }
+  useTicketChanges(refreshTickets)
   const all = resource.status === 'ready' ? resource.data : []
   const selected = selectedId ? all.find((ticket) => ticket.id === selectedId) : undefined
   const rows = all.filter((ticket) =>
@@ -266,7 +266,7 @@ export function CoachSupportTicketsPage({ onNavigate, onLoggedOut }: {
       </div>
       {selected && (
         <TicketThreadDialog ticket={selected} onClose={() => setSelectedId(undefined)}
-          onChanged={() => setReloadKey((previous) => previous + 1)} />
+          version={reloadKey} onChanged={refreshTickets} />
       )}
     </CoachPortalLayout>
   )
