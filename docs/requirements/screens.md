@@ -54,14 +54,14 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 > **Hiện trạng triển khai P04, M04, M05, M12 (`SCMS-32`, PR `#72`, 05/12/2026).** Bảng trên vẫn là yêu cầu, không thay đổi.
 > - **P04, M04:** đọc API thật, có trạng thái tải/lỗi/rỗng.
 > - **M05:** xem trước ngày và giá bằng API thật; **chưa mua được gói bằng API thật** vì chưa có QR thanh toán (`SCMS-49`).
-> - **M12:** danh sách, tạo phiếu, chi tiết và phản hồi dùng API thật theo giới hạn `UC17`; phiếu đã xong chỉ đọc; không tự cập nhật theo thời gian thực.
+> - **M12:** danh sách, tạo phiếu, chi tiết và phản hồi dùng API thật theo giới hạn `UC17`; tự cập nhật danh sách và phiếu đang mở khi có phản hồi hoặc đổi trạng thái. Phiếu đã xong chỉ đọc.
 > - Chi tiết và phần còn lại: `docs/HANDOFF.md` mục 3c.
 
 ## 4. Lễ tân
 
 | Mã | Màn hình | Nội dung chính | Use case |
 |---|---|---|---|
-| R01 | Quầy: tra cứu thành viên ✔ | Ô tìm Email/SĐT/mã/tên (`GET /api/desk/members`); thẻ kết quả có trạng thái gói; ẩn nút "Ghi nhận lượt vào" khi tài khoản bị khóa | UC10 |
+| R01 | Quầy: tra cứu thành viên ✔ | Ô tìm Email/SĐT/mã/tên (`GET /api/desk/members`); thẻ kết quả có trạng thái gói; ẩn nút "Ghi nhận lượt vào" khi tài khoản bị khóa, vô hiệu hóa và nêu lý do khi thiếu cả gói còn hiệu lực lẫn đăng ký thành công lớp sắp khai giảng hoặc đang học | UC10 |
 | R02 | Hồ sơ thành viên ✔ (không hiện thông tin sức khỏe) | Thông tin, gói, lớp, đơn, lượt vào (`GET /api/desk/members/{id}`); nút Bán gói, Đăng ký lớp, Đổi Email, Cộng bù ngày, Khóa/mở khóa | UC10, UC08, UC11, UC16 |
 | R03 | Đăng ký học viên mới | Mở từ menu Vận hành hoặc nút đăng ký ở Quầy lễ tân. Tạo tài khoản Chưa kích hoạt, gửi email hướng dẫn kích hoạt qua UC02, chọn bán gói hoặc đăng ký lớp ngay tại quầy | UC09 |
 | R04 | Bán gói | Chọn học viên và gói, chọn VietQR hoặc tiền mặt. Hiển thị mã ngay tại quầy khi khách chọn VietQR. | UC15 |
@@ -69,7 +69,7 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 | R06 | Thu tiền mặt (modal) | Số phải thu, tiền khách đưa, tiền thối | UC36 |
 | R07 | Đơn và biên nhận | Tìm đơn và biên nhận theo mã hoặc học viên. Lọc đơn theo ngày tạo và trạng thái, biên nhận theo khoảng ngày. Mở chi tiết và QR qua mã đơn. Lễ tân không được hủy hộ đơn mua gói đang chờ thanh toán. Nhân viên có quyền tương ứng được tiếp nhận đơn khi giao ca. In, xuất, hủy/điều chỉnh biên nhận | UC15, UC38 |
 | R08 | Đối soát | Tra cứu theo mã đơn hoặc thông tin học viên. Khi không có mã đơn, hiển thị mã đăng ký lớp. Đơn chờ đối soát, giao dịch trả trùng, đăng ký chờ hoàn tiền; chỉ ghi nhận hoàn và xem lịch sử hoàn tiền (`GET /api/refunds`). Kiểm tra ngày nhận tiền và mã tham chiếu duy nhất trong ngày. | UC37 |
-| R10 | Phiếu hỗ trợ | Chỉ đọc. Hàng đợi có phân trang, lọc theo loại/trạng thái, xem chi tiết và lịch sử phản hồi. Xử lý phiếu và tạo hộ còn ngoài phạm vi triển khai hiện tại. Xem ảnh trong chi tiết theo quyền. | UC17 |
+| R10 | Phiếu hỗ trợ | Lễ tân có quyền xử lý và Quản lý xem hàng đợi, lọc theo loại/trạng thái, xem ảnh, trả lời và đổi trạng thái. Hàng đợi và phiếu đang mở tự cập nhật khi có thay đổi. | UC17 |
 | R11 | Chốt quỹ trong ngày | Tiền mặt mình thu hôm nay | UC39 |
 
 ## 5. Huấn luyện viên
@@ -83,7 +83,7 @@ Mỗi bảng dữ liệu trên giao diện hiển thị tối đa 5 dòng mỗi 
 | C05 | Gợi ý bài tập AI | Chọn phạm vi, bộ lọc 3 chiều ẩn danh (cấp độ, độ tuổi, ca tập), trọng tâm, số bài (3–10), yêu cầu thêm, giải thích đối tượng phù hợp (`i`), duyệt từng bài, đưa vào kế hoạch; lịch sử gợi ý | UC49 |
 | C06 | Hồ sơ học viên (trong lớp) | Cảnh báo khai báo sức khỏe; tab Chỉ số cơ thể (biểu đồ, thêm lần đo — Quản lý chỉ đọc theo `D05`); kết quả, điểm danh, nhận xét tiến độ; viết nhận xét | UC45, UC50 |
 | C07 | Gửi thông báo, bài tập (modal) | Cả lớp hoặc một học viên, tiêu đề, nội dung, bài tập về nhà, hạn hoàn thành (chỉ gửi thông báo trong ứng dụng theo `D16`) | UC46 |
-| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV theo quyền `ticket.facility` (đã gắn ở SCMS-78). Màn "Phiếu báo hỏng của tôi" chờ thiết kế Figma được duyệt. Có thể kèm tối đa 3 ảnh khi tạo. | UC17 |
+| C09 | Báo hỏng thiết bị (modal) | Modal tái sử dụng gửi phiếu FACILITY, bắt buộc phòng và thiết bị thuộc phòng. Đã chốt tiêu đề nhập tay (1–150 ký tự), nội dung 1–2.000 ký tự và điểm mở ở sidebar Cổng HLV theo quyền `ticket.facility` (đã gắn ở SCMS-78). Màn "Phiếu đã gửi" tự cập nhật trạng thái và phản hồi cho HLV. Có thể kèm tối đa 3 ảnh khi tạo. | UC17 |
 
 ## 6. Quản lý
 

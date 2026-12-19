@@ -16,7 +16,7 @@
 | BR-10 | Khi **mua** gói, tổng thời hạn gói còn lại (kể cả gói nối tiếp) không vượt trần do Quản lý cấu hình từ 30 đến 730 ngày, mặc định **180 ngày** (UC41). Cộng bù ngày (FR-1.16) không bị giới hạn này |
 | BR-11 | Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn |
 | BR-12 | Điểm danh và kết quả buổi học bị **chốt** sau 23:59 ngày diễn ra buổi. Học viên chưa được đánh dấu tính là Vắng. Sau hạn chốt chỉ Quản lý sửa |
-| BR-13 | Lượt vào chỉ để ghi nhận và thống kê, chặn tài khoản bị khóa kể cả khi còn gói, không chặn theo trạng thái gói và không làm thay đổi gói |
+| BR-13 | Chỉ ghi lượt vào cho tài khoản không bị khóa khi có ít nhất một gói Đang hiệu lực trong thời hạn sử dụng hoặc một đăng ký Đã đăng ký ở lớp Mở đăng ký hay Đang học, kể cả trước ngày khai giảng. Chờ thanh toán và gói chờ hiệu lực không đủ điều kiện. Ghi thêm lượt vào cũng phải kiểm tra lại. Lượt vào không làm thay đổi gói. |
 | BR-14 | Sĩ số tối đa của lớp không vượt sức chứa phòng của từng buổi, kể cả khi thay đổi sát giờ |
 | BR-15 | Phòng phải phù hợp với môn của khóa, kể cả khi thay đổi sát giờ |
 

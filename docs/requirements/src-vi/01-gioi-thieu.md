@@ -36,7 +36,7 @@ Phạm vi theo các luồng của đề bài:
 
 - Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6).
 - Thanh toán bằng thẻ hoặc ví khác ngoài VietQR. Ví, số dư, nạp tiền. Tự động chuyển tiền hoàn.
-- Kiểm soát ra vào tại cổng (chặn người không có gói, ghi giờ ra), giới hạn sức chứa hạ tầng.
+- Điều khiển cổng ra vào vật lý, ghi giờ ra, giới hạn sức chứa hạ tầng.
 - Lộ trình học nhiều giai đoạn, quản lý trình độ từng học viên, đánh giá Đạt/Chưa đạt.
 - Nộp và chấm bài tập về nhà.
 - Đặt chỗ lớp theo từng buổi (mô hình phòng gym). Hệ thống chỉ bán lớp theo cả khóa.

@@ -2,6 +2,14 @@
 
 Tài liệu tổng quan và bàn giao dùng chung cho cả nhóm 4 thành viên (và mọi phiên làm việc mới). Đọc file này trước khi bắt đầu. Tài liệu dự án nằm trong `docs/` của repo `tgbaonguyen-dev/SCMS` (không push thẳng lên `dev` hoặc `main`, xem mục Git rules trong `AGENTS.md`). Code .NET nằm ở `backend/`, frontend ở `frontend/`.
 
+## Cập nhật UC17 · 19/12/2026
+
+- M12, R10, phiếu của HLV và hàng đợi Quản lý nhận thay đổi từ `GET /api/support-tickets/changes`. Chạy lại backend cùng phiên bản frontend, không cần migration. Bản hiện tại dùng một tiến trình API.
+
+## Cập nhật UC10 · 19/12/2026
+
+- R01 dùng `checkInEligible` từ hồ sơ học viên. API kiểm tra lại BR-13 cho mọi lượt vào, kể cả khi xác nhận ghi thêm. Tài khoản không bị khóa cần gói còn hiệu lực hoặc đăng ký thành công lớp sắp khai giảng hay đang học. Không cần migration DB.
+
 ## Bàn giao nhánh `fix/ui-manager-coach-consistency` · 18/12/2026
 
 - Chỉ sửa frontend, E2E và [chuẩn UI](design/FRONTEND-UI-STANDARD.md). Không đổi API, DB, quyền hay SRS.

@@ -527,7 +527,7 @@ Table check_ins {
   Indexes {
     (member_id, checked_in_at)
   }
-  Note: 'Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ để thống kê, không chặn ai (BR-13). Dùng ở UC10.'
+  Note: 'Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ ghi cho tài khoản không bị khóa có gói còn hiệu lực hoặc đã đăng ký thành công lớp sắp khai giảng hay đang học (BR-13). Dùng ở UC10.'
 }
 
 // ---------------------------------------------------------------------
