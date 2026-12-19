@@ -122,11 +122,6 @@ test('E2E integration environment is ready', async ({ request }) => {
       if (!att.isEditable) problems.push(`Session #${sessionId} is not editable right now (fixture missing, or the attendance cutoff was changed). ${FIX_HINT}`)
       if (att.items.some((i) => i.status !== null)) problems.push(`Session #${sessionId} already has attendance (fixture consumed by an earlier run). ${FIX_HINT}`)
     }
-    const quota = await request.get(`${E2E_API_BASE_URL}/api/ai/recommendations/quota`, { headers: auth })
-    if (quota.ok()) {
-      const q = (await quota.json()) as { remaining: number }
-      if (q.remaining < 10) problems.push(`coach.minh has only ${q.remaining} AI requests left today; the C05 specs need about 8. ${FIX_HINT}`)
-    }
     const plans = await request.get(`${E2E_API_BASE_URL}/api/classes/${FX.classId}/training-plans`, { headers: auth })
     const planScopes = plans.ok() ? ((await plans.json()) as Array<{ scope: string }>).map((p) => p.scope).sort().join(',') : `HTTP ${plans.status()}`
     if (planScopes !== 'CLASS,MEMBER') problems.push(`The fixture class must start with exactly one CLASS and one MEMBER plan (found: ${planScopes}). ${FIX_HINT}`)

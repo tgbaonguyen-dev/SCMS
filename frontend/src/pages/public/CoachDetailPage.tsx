@@ -149,7 +149,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
                   )}
                 </div>
 
-                <h1 className="font-display text-[32px] font-bold uppercase text-text-primary sm:text-[38px]">
+                <h1 className="font-sans text-[32px] font-bold uppercase text-text-primary sm:text-[38px]">
                   {coach.fullName}
                 </h1>
 
@@ -179,7 +179,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
         {/* Open Classes Taught by Coach (UC19 Alt 3) */}
         <section className="flex flex-col gap-[18px]">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-[24px] font-bold uppercase text-text-primary">
+            <h2 className="font-sans text-[24px] font-bold uppercase text-text-primary">
               LỚP ĐANG MỞ CỦA HLV {coach.fullName} ({coachOpenClasses.length})
             </h2>
             <Button
@@ -227,7 +227,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
                               label={isFull ? 'Đã đầy chỗ' : `Còn ${seatsLeft}/${cls.capacity} chỗ`}
                             />
                           </div>
-                          <h3 className="font-display text-[21px] font-bold text-text-primary">
+                          <h3 className="font-sans text-[21px] font-bold text-text-primary">
                             {cls.name}
                           </h3>
                           <p className="font-sans text-[13px] text-text-secondary">
@@ -237,7 +237,7 @@ export function CoachDetailPage({ coachId, onNavigate }: CoachDetailPageProps) {
                         </div>
 
                         <div className="flex items-center justify-between gap-3 border-t border-border-divider pt-[12px]">
-                          <span className="whitespace-nowrap font-display text-[24px] font-bold tabular-nums text-text-primary">
+                          <span className="whitespace-nowrap font-sans text-[24px] font-bold tabular-nums text-text-primary">
                             {cls.priceVnd === 0 ? '0 ₫' : formatVnd(cls.priceVnd)}
                           </span>
                           <Button

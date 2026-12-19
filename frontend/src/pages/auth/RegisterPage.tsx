@@ -67,7 +67,6 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
     confirmPassword: '',
   })
   const [passwordErrors, setPasswordErrors] = useState<SetPasswordErrors>({})
-  const [aiConsent, setAiConsent] = useState(false)
   const [step4Banner, setStep4Banner] = useState<LoginBannerState | null>(null)
   const [isCompleting, setIsCompleting] = useState(false)
 
@@ -201,7 +200,8 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
         phone: normalizedPhone,
         password: passwordValues.password,
         confirmPassword: passwordValues.confirmPassword,
-        aiConsent,
+        // The AI recommendation feature is not offered, so new members never opt in.
+        aiConsent: false,
       })
 
       setSession(session)
@@ -217,7 +217,6 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       if (error instanceof ApiError && error.code === 'VERIFICATION_TOKEN_INVALID') {
         setVerificationToken('')
         setPasswordValues({ password: '', confirmPassword: '' })
-        setAiConsent(false)
         setStep1Banner({
           variant: LOGIN_BANNER_VARIANT.Error,
           title: 'Vui lòng xác minh lại email',
@@ -237,7 +236,6 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
       setIsCompleting(false)
     }
   }, [
-    aiConsent,
     health,
     infoValues,
     normalizedEmail,
@@ -259,7 +257,6 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
           : { label: 'Sửa thông tin', action: () => {
               setHealth(emptyHealth)
               setPasswordValues({ password: '', confirmPassword: '' })
-              setAiConsent(false)
               setVerificationToken('')
               setPasswordErrors({})
               setStep4Banner(null)
@@ -280,7 +277,7 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
             <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
               Bước 1 / 4
             </p>
-            <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
+            <h1 className="font-sans text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
               TẠO TÀI KHOẢN MỚI
             </h1>
             <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
@@ -389,9 +386,6 @@ export function RegisterPage({ initialEmail = '', onNavigate }: RegisterPageProp
           fieldErrors={passwordErrors}
           banner={step4Banner}
           isSubmitting={isCompleting}
-          showAiConsent
-          aiConsent={aiConsent}
-          onAiConsentChange={setAiConsent}
           onFieldChange={handlePasswordChange}
           onSubmit={() => {
             void handleStep4Submit()

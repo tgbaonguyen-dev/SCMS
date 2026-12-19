@@ -39,13 +39,13 @@ import {
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
 import { formatVndInput } from '@/utils/currency'
-import { addDaysIso, formatDateVn, timeToMinutes, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
+import { addDaysIso, formatDateVn, normalizeTimeInput, timeToMinutes, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 
 const panel =
-  'flex min-w-0 flex-col gap-4 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md'
+  'flex min-w-0 flex-col gap-4 rounded-[8px] border border-border-default bg-bg-card p-[22px] backdrop-blur-md'
 const panelTitle =
-  'border-b border-white/[0.07] pb-[12px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary'
+  'border-b border-white/[0.07] pb-[12px] text-section-heading font-semibold text-text-primary'
 
 const EMPTY: ClassDraft = {
   courseId: '', name: '', coachId: '', maxStudents: '', price: '', roomId: '',
@@ -55,7 +55,7 @@ const EMPTY: ClassDraft = {
 /** The inputs a schedule preview depends on. Name and price do not change the schedule. */
 const scheduleKey = (draft: ClassDraft) => JSON.stringify([
   draft.courseId, draft.coachId, draft.roomId, draft.maxStudents, draft.startDate,
-  [...draft.days].sort((a, b) => a - b), draft.startTime, draft.endTime,
+  [...draft.days].sort((a, b) => a - b), normalizeTimeInput(draft.startTime), normalizeTimeInput(draft.endTime),
 ])
 
 type Preview = { key: string } & (
@@ -139,8 +139,8 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
     setPreview(undefined)
   }
 
-  const startMins = timeToMinutes(draft.startTime)
-  const endMins = timeToMinutes(draft.endTime)
+  const startMins = timeToMinutes(normalizeTimeInput(draft.startTime) ?? '')
+  const endMins = timeToMinutes(normalizeTimeInput(draft.endTime) ?? '')
   const durationMinutes = startMins !== null && endMins !== null && endMins > startMins ? endMins - startMins : null
   const key = scheduleKey(draft)
   const current = preview?.key === key ? preview : undefined
@@ -278,10 +278,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
 
   return (
     <>
-      <ManagementHeading
-        title="Tạo Lớp Học"
-        action={<Button variant="secondary" onClick={() => onNavigate(ROUTES.MANAGER.CLASSES)}>Quay lại danh sách lớp</Button>}
-      />
+      <ManagementHeading title="Tạo Lớp Học" />
       {loadError && (
         <InlineBanner variant="error" title="Không tải được dữ liệu tạo lớp" description={loadError}
           actionLabel="Thử lại" onAction={() => { courses.retry(); coaches.retry() }} />
@@ -337,7 +334,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-sans text-[13px] font-semibold text-text-primary">Lịch học định kỳ</span>
                 {durationMinutes !== null && (
-                  <span className="font-mono text-xs tabular-nums text-text-muted">
+                  <span className="font-sans text-xs tabular-nums text-text-muted">
                     {durationMinutes} phút / buổi
                   </span>
                 )}
@@ -359,7 +356,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                             key={preset.label}
                             type="button"
                             onClick={() => change({ days: [...preset.days] })}
-                            className={`cursor-pointer rounded px-2 py-0.5 font-mono text-xs transition-colors ${
+                            className={`cursor-pointer rounded px-2 py-0.5 font-sans text-xs transition-colors ${
                               active
                                 ? 'bg-brand-orange/15 font-semibold text-brand-orange'
                                 : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
@@ -418,7 +415,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                           key={mins}
                           type="button"
                           onClick={() => change({ endTime: minutesToTime(targetEnd) })}
-                          className={`cursor-pointer rounded px-2 py-0.5 font-mono text-xs tabular-nums transition-colors ${
+                          className={`cursor-pointer rounded px-2 py-0.5 font-sans text-xs tabular-nums transition-colors ${
                             active
                               ? 'bg-brand-orange/15 font-semibold text-brand-orange'
                               : 'text-text-muted hover:bg-white/[0.05] hover:text-text-primary'
@@ -493,7 +490,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                       className="flex items-center justify-between gap-2 rounded border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-xs"
                     >
                       <span className="truncate font-medium text-text-primary">{slot.className}</span>
-                      <span className="shrink-0 font-mono text-xs tabular-nums text-amber-300/90">
+                      <span className="shrink-0 font-sans text-xs tabular-nums text-amber-300/90">
                         {slot.weekdaysText} · {slot.timeRange}
                       </span>
                     </li>
@@ -546,7 +543,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                           <span className="text-text-muted"> — </span>
                           <span>{group.target}</span>
                         </span>
-                        <span className="font-mono text-xs tabular-nums text-text-muted">
+                        <span className="font-sans text-xs tabular-nums text-text-muted">
                           {group.count} buổi · {group.weekdaysText}
                         </span>
                       </li>
@@ -576,7 +573,7 @@ export function CreateClassPage({ onNavigate }: { onNavigate: (path: string) => 
                   ))}
                 </div>
               )}
-              <PaginatedRows key={sessionFilter} rows={filteredSessions} hideSinglePage>
+              <PaginatedRows key={sessionFilter} rows={filteredSessions}>
                 {(pageRows) => (
                   <ol aria-label="Danh sách buổi dự kiến" tabIndex={0}
                     className="max-h-[460px] divide-y divide-white/[0.06] overflow-y-auto rounded-lg border border-white/[0.07] bg-[#0b0d12]">

@@ -14,6 +14,7 @@ export const STAFF_ROLES = {
 export type StaffRoleCode = keyof typeof STAFF_ROLES
 
 export interface StaffFilters {
+  pageSize?: number
   roleCode: StaffRoleCode | ''
   status: string
   search: string
@@ -56,7 +57,7 @@ export interface TemporaryPasswordResponse {
 
 export function listManagedStaff(filters: StaffFilters, signal?: AbortSignal) {
   return httpRequest<PagedResult<StaffDirectoryEntry>>(
-    '/api/staff', { query: { ...filters, pageSize: MANAGEMENT_PAGE_SIZE }, signal },
+    '/api/staff', { query: { pageSize: MANAGEMENT_PAGE_SIZE, ...filters }, signal },
   )
 }
 

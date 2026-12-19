@@ -27,7 +27,7 @@ export function ReceptionPortalLayout({
     <>
       <div className="mb-4 flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+          <h1 className="font-sans text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             {title}
           </h1>
           {headerAction && <div className="shrink-0">{headerAction}</div>}

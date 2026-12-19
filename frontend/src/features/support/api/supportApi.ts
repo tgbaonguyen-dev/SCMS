@@ -113,7 +113,7 @@ export function mapSupportTicketDtoToUi(dto: BackendSupportTicketDto): SupportTi
     replies: (dto.replies ?? []).map((reply) => ({
       id: String(reply.id),
       authorName: reply.authorName,
-      authorRole: reply.authorId === dto.ownerId ? 'Học viên' : 'Nhân viên hỗ trợ',
+      authorRole: reply.authorId === dto.ownerId ? 'Học viên' : 'Bộ phận hỗ trợ',
       content: reply.content,
       createdAtIso: reply.createdAt,
     })),

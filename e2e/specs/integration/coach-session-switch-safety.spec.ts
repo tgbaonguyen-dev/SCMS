@@ -194,7 +194,6 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await seedAttendance(request, token, sessionId(2), [{ memberId: AN.id, status: 'PRESENT' }, { memberId: LINH.id, status: 'PRESENT' }])
     const writes = recordWrites(page)
     await openWorkspace(page, sessionId(1))
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` }).click()
     await page.getByPlaceholder('Nhận xét nhanh về buổi tập của học viên...').first().fill('Ghi chú của buổi 1')
     await expect(page.getByRole('button', { name: `Mức hoàn thành 4 cho ${AN.name}` })).toHaveAttribute('aria-pressed', 'true')
@@ -293,7 +292,6 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     expect(writes, `a write was sent after the load of session 2 failed: ${JSON.stringify(writes)}`).toEqual([])
     await expect(page.getByTestId('session-load-failed')).toBeVisible()
     await expect(attendanceRow(page, AN.name)).toHaveCount(0)
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await clickEvenIfDisabled(saveResultsButton(page))
     await page.waitForTimeout(400)
     expect(writes, `a result write was sent after the load of session 2 failed: ${JSON.stringify(writes)}`).toEqual([])
@@ -301,7 +299,6 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     expect(await apiAttendance(request, token, sessionId(1))).toEqual({ [AN.id]: null, [LINH.id]: null })
 
     await page.unroute(`**/api/sessions/${sessionId(2)}/attendances`)
-    await page.getByRole('tab', { name: /^1\. Điểm danh/ }).click()
     await page.getByRole('button', { name: 'THỬ LẠI' }).click()
     await expect(status(page, AN, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
     await expect(status(page, LINH, 'Đi trễ')).toHaveAttribute('aria-pressed', 'true')
@@ -401,7 +398,6 @@ test.describe('NEW-8 session switching — Coach (C03)', () => {
     await seedResults(request, token, sessionId(2), [{ memberId: AN.id, completionLevel: 2 }])
     const writes = recordWrites(page)
     await openWorkspace(page, sessionId(1))
-    await page.getByRole('tab', { name: /^2\. Kết quả buổi/ }).click()
     await page.getByRole('button', { name: `Mức hoàn thành 5 cho ${AN.name}` }).click()
     await page.route(`**/api/sessions/${sessionId(1)}/results`, async (route) => {
       if (route.request().method() !== 'PUT') return route.continue()

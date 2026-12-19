@@ -1,4 +1,4 @@
-import { filterPanel, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { BillingFilters } from '@/features/payments/components/BillingFilters'
 import {
   ManagementPagination,
@@ -7,9 +7,10 @@ import {
   TableIconAction,
 } from '@/components/management/ManagementTable'
 import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { ToolbarField } from '@/components/management/ToolbarControls'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Banknote } from 'lucide-react'
+import { Banknote, Eye } from 'lucide-react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -32,8 +33,7 @@ import { useToast } from '@/hooks/useToast'
 import { ReceptionPortalLayout } from '@/layouts/DashboardLayout/ReceptionPortalLayout'
 import { formatVnd, parseVndInput } from '@/utils/currency'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { Select } from '@/components/ui/Select'
-import { todayIsoVn } from '@/utils/date'
+import { formatDateVn, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 
 export interface ReceptionNeedsActionPageProps {
   isReception: boolean
@@ -54,8 +54,11 @@ type NeedsActionSortKey =
   | 'receivedAmount_desc'
   | 'receivedAmount_asc'
   | 'expectedAmount_desc'
+  | 'expectedAmount_asc'
   | 'orderCode_asc'
+  | 'orderCode_desc'
   | 'memberName_asc'
+  | 'memberName_desc'
 
 const NEEDS_ACTION_SORT_OPTIONS: readonly { key: NeedsActionSortKey; label: string }[] = [
   { key: 'createdAt_desc', label: 'Phát sinh: Mới nhất' },
@@ -63,8 +66,11 @@ const NEEDS_ACTION_SORT_OPTIONS: readonly { key: NeedsActionSortKey; label: stri
   { key: 'receivedAmount_desc', label: 'Đã nhận: Cao → Thấp' },
   { key: 'receivedAmount_asc', label: 'Đã nhận: Thấp → Cao' },
   { key: 'expectedAmount_desc', label: 'Phải thu: Cao → Thấp' },
+  { key: 'expectedAmount_asc', label: 'Phải thu: Thấp → Cao' },
   { key: 'orderCode_asc', label: 'Mã đơn: A → Z' },
+  { key: 'orderCode_desc', label: 'Mã đơn: Z → A' },
   { key: 'memberName_asc', label: 'Học viên: A → Z' },
+  { key: 'memberName_desc', label: 'Học viên: Z → A' },
 ]
 
 function resolveSortParams(key: NeedsActionSortKey): {
@@ -80,10 +86,16 @@ function resolveSortParams(key: NeedsActionSortKey): {
       return { sortBy: 'receivedAmount', sortDir: 'asc' }
     case 'expectedAmount_desc':
       return { sortBy: 'expectedAmount', sortDir: 'desc' }
+    case 'expectedAmount_asc':
+      return { sortBy: 'expectedAmount', sortDir: 'asc' }
     case 'orderCode_asc':
       return { sortBy: 'orderCode', sortDir: 'asc' }
+    case 'orderCode_desc':
+      return { sortBy: 'orderCode', sortDir: 'desc' }
     case 'memberName_asc':
       return { sortBy: 'memberName', sortDir: 'asc' }
+    case 'memberName_desc':
+      return { sortBy: 'memberName', sortDir: 'desc' }
     case 'createdAt_desc':
     default:
       return {}
@@ -139,8 +151,8 @@ export function ReceptionNeedsActionPage({
   const [items, setItems] = useState<NeedsActionItemDto[]>([])
   const codeLabel = items.some(item => item.referenceCode.startsWith('Đăng ký #')) ? 'Mã đơn / đăng ký' : 'Mã đơn'
   const queueHeaders = [
-    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại', 'Nội dung']), 'Học viên',
-    'Phải thu', 'Đã nhận', 'Chênh lệch', 'Lý do', ...(canRecordRefund ? ['Thao tác'] : []),
+    ...(isReception ? [codeLabel] : ['Mã đơn', 'Loại']), 'Ngày', 'Học viên',
+    'Phải thu', 'Đã nhận', 'Chênh lệch', { label: 'Thao tác', align: 'right' as const },
   ]
   const [page, setPage] = useState(1)
   const [queueRevision, setQueueRevision] = useState(0)
@@ -148,6 +160,11 @@ export function ReceptionNeedsActionPage({
   const [draftKeyword, setDraftKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [sortKey, setSortKey] = useState<NeedsActionSortKey>('createdAt_desc')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [invalidFrom, setInvalidFrom] = useState(false)
+  const [invalidTo, setInvalidTo] = useState(false)
+  const [dateKey, setDateKey] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -169,20 +186,30 @@ export function ReceptionNeedsActionPage({
       setErrorMsg(null)
       try {
         const { sortBy, sortDir } = resolveSortParams(sortKey)
-        const res = await getNeedsActionQueueApi(
-          {
-            type: typeFilter || undefined,
-            keyword: appliedKeyword || undefined,
-            sortBy,
-            sortDir,
-            page,
-            pageSize: MANAGEMENT_PAGE_SIZE,
-          },
-          signal,
-        )
-        if (!signal?.aborted) {
-          setItems(res.items ?? [])
-          setTotalCount(res.totalCount ?? 0)
+        const query = { type: typeFilter || undefined, keyword: appliedKeyword || undefined, sortBy, sortDir }
+        if (!fromDate && !toDate) {
+          const res = await getNeedsActionQueueApi({ ...query, page, pageSize: MANAGEMENT_PAGE_SIZE }, signal)
+          if (!signal?.aborted) {
+            setItems(res.items ?? [])
+            setTotalCount(res.totalCount ?? 0)
+          }
+        } else {
+          // The server cannot filter by date, so with a date range the whole queue is read (100 a page, the server limit)
+          // and filtered here by the Vietnam calendar day the item arose.
+          const all: NeedsActionItemDto[] = []
+          for (let next = 1; ; next += 1) {
+            const res = await getNeedsActionQueueApi({ ...query, page: next, pageSize: 100 }, signal)
+            all.push(...(res.items ?? []))
+            if (!res.items?.length || all.length >= (res.totalCount ?? 0)) break
+          }
+          const inRange = all.filter((item) => {
+            const day = vnDisplayToIsoDate(formatDateVn(item.createdAt))
+            return Boolean(day) && (!fromDate || day! >= fromDate) && (!toDate || day! <= toDate)
+          })
+          if (!signal?.aborted) {
+            setItems(inRange.slice((page - 1) * MANAGEMENT_PAGE_SIZE, page * MANAGEMENT_PAGE_SIZE))
+            setTotalCount(inRange.length)
+          }
         }
       } catch (err) {
         if (!signal?.aborted) {
@@ -192,7 +219,7 @@ export function ReceptionNeedsActionPage({
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [typeFilter, appliedKeyword, sortKey, page],
+    [typeFilter, appliedKeyword, sortKey, page, fromDate, toDate],
   )
 
   const handleSearchSubmit = (event: FormEvent) => {
@@ -201,17 +228,24 @@ export function ReceptionNeedsActionPage({
     setAppliedKeyword(draftKeyword.trim())
   }
 
-  const hasActiveFilters = Boolean(typeFilter || draftKeyword || appliedKeyword || sortKey !== 'createdAt_desc')
+  const invalidRange = invalidFrom || invalidTo || Boolean(fromDate && toDate && fromDate > toDate)
+  const hasActiveFilters = Boolean(typeFilter || draftKeyword || appliedKeyword || sortKey !== 'createdAt_desc' || fromDate || toDate || invalidRange)
 
   const handleResetFilters = () => {
     setTypeFilter('')
     setDraftKeyword('')
     setAppliedKeyword('')
     setSortKey('createdAt_desc')
+    setFromDate('')
+    setToDate('')
+    setInvalidFrom(false)
+    setInvalidTo(false)
+    setDateKey((key) => key + 1)
     setPage(1)
   }
 
   useEffect(() => {
+    if (invalidRange) return
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       void loadQueue(controller.signal)
@@ -220,13 +254,13 @@ export function ReceptionNeedsActionPage({
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadQueue, queueRevision])
+  }, [loadQueue, queueRevision, invalidRange])
 
   const removeFromQueueLocally = (removed: NeedsActionItemDto) => {
     setItems((prev) => prev.filter((item) => item.id !== removed.id || item.type !== removed.type))
     setTotalCount((c) => Math.max(0, c - 1))
     if (items.length === 1 && page > 1) setPage(page - 1)
-    else if (totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
+    else if (fromDate || toDate || totalCount > page * MANAGEMENT_PAGE_SIZE) setQueueRevision(value => value + 1)
   }
 
   const handleConfirmRefund = async () => {
@@ -293,9 +327,10 @@ export function ReceptionNeedsActionPage({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24 }}
-          className={filterPanel}
         >
-          <section className="flex flex-wrap items-center justify-between gap-[12px]">
+          <BillingFilters
+            tabs={
+          <div className="flex flex-wrap items-center justify-between gap-[12px]">
             <div className={filterTabs}>
               {TYPE_FILTERS.map((chip) => {
                 const active = typeFilter === chip.id
@@ -315,9 +350,9 @@ export function ReceptionNeedsActionPage({
             <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-muted">
               Còn <strong className="text-brand-orange"><AnimatedNumber value={totalCount} /></strong> mục chờ đối soát
             </span>
-          </section>
-
-          <BillingFilters
+          </div>
+            }
+            sort={{ value: sortKey, options: NEEDS_ACTION_SORT_OPTIONS, onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) }, inHeaders: true }}
             label="Tìm mục đối soát"
             placeholder="Mã đơn, học viên, email, SĐT, lý do"
             maxLength={100}
@@ -326,25 +361,16 @@ export function ReceptionNeedsActionPage({
             onSubmit={handleSearchSubmit}
             hasFilters={hasActiveFilters}
             onReset={handleResetFilters}
+            error={invalidRange ? (fromDate && toDate && fromDate > toDate ? 'Từ ngày phải trước hoặc bằng Đến ngày.' : 'Nhập ngày đúng định dạng dd/mm/yyyy.') : undefined}
           >
-            <label className="grid gap-1.5 text-xs text-text-secondary">
-              Sắp xếp
-              <Select
-                aria-label="Sắp xếp hàng đợi đối soát"
-                value={sortKey}
-                onChange={(e) => {
-                  setSortKey(e.target.value as NeedsActionSortKey)
-                  setPage(1)
-                }}
-                className={`${managementControl} min-w-[200px]`}
-              >
-                {NEEDS_ACTION_SORT_OPTIONS.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <ToolbarField label="Từ ngày" className="grow-0 basis-[16rem] max-sm:basis-full">
+              <DatePicker aria-label="Từ ngày" className={managementControl} key={`from-${dateKey}`} value={fromDate} onInvalidChange={setInvalidFrom}
+                onChange={(e) => { setFromDate(e.target.value); setPage(1) }} />
+            </ToolbarField>
+            <ToolbarField label="Đến ngày" className="grow-0 basis-[16rem] max-sm:basis-full">
+              <DatePicker aria-label="Đến ngày" className={managementControl} key={`to-${dateKey}`} value={toDate} onInvalidChange={setInvalidTo}
+                onChange={(e) => { setToDate(e.target.value); setPage(1) }} />
+            </ToolbarField>
           </BillingFilters>
         </motion.div>
 
@@ -359,6 +385,14 @@ export function ReceptionNeedsActionPage({
           <ManagementTable
             label="Hàng đợi đối soát"
             headers={queueHeaders}
+            sort={{ value: sortKey, defaultKey: 'createdAt_desc', onChange: (key) => { setSortKey(key as NeedsActionSortKey); setPage(1) } }}
+            columnSorts={{
+              [codeLabel]: { asc: 'orderCode_asc', desc: 'orderCode_desc' },
+              Ngày: { asc: 'createdAt_asc', desc: 'createdAt_desc', first: 'desc' },
+              'Học viên': { asc: 'memberName_asc', desc: 'memberName_desc' },
+              'Phải thu': { asc: 'expectedAmount_asc', desc: 'expectedAmount_desc', first: 'desc' },
+              'Đã nhận': { asc: 'receivedAmount_asc', desc: 'receivedAmount_desc', first: 'desc' },
+            }}
             tableClassName="pin-code" numericHeaders={['Phải thu', 'Đã nhận', 'Chênh lệch']}
             busy={isLoading}
             footer={
@@ -394,23 +428,16 @@ export function ReceptionNeedsActionPage({
                         </button>
                       ) : item.referenceCode}
                     </th>
-                    {!isReception && (
-                      <>
-                        <td className={managementCell}>{getTypeLabel(item.type)}</td>
-                        <td className={managementCell}>{item.targetName}</td>
-                      </>
-                    )}
-                    <td className={`${managementCell} whitespace-nowrap text-text-primary`}>
-                      {item.memberName}
-                      {!isReception && <span className="block text-xs">{item.memberCode}</span>}
-                    </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-medium tabular-nums text-text-primary`}>
+                    {!isReception && <td className={`${managementCell} whitespace-nowrap`}>{getTypeLabel(item.type)}</td>}
+                    <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(item.createdAt)}</td>
+                    <td className={`${managementCell} whitespace-nowrap text-text-primary`}>{item.memberName}</td>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {item.expectedAmount != null ? formatVnd(item.expectedAmount) : '—'}
                     </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {formatVnd(item.receivedAmount)}
                     </td>
-                    <td className={`${managementCell} whitespace-nowrap text-right font-semibold tabular-nums text-text-primary`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right tabular-nums text-text-primary`}>
                       {item.type === 'NEEDS_ACTION' &&
                         item.expectedAmount != null &&
                         item.expectedAmount !== item.receivedAmount ? (
@@ -422,12 +449,15 @@ export function ReceptionNeedsActionPage({
                         <span>—</span>
                       )}
                     </td>
-                    <td className={`${managementCell} min-w-[200px] text-[13px] text-text-primary`}>
-                      {formatNeedsActionReason(item.reason)}
-                    </td>
-                    {canRecordRefund && (
-                      <td className={`${managementCell} whitespace-nowrap text-right`}>
+                    <td className={`${managementCell} whitespace-nowrap text-right`}>
                         <TableActionGroup>
+                          <TableIconAction
+                            label={`Chi tiết đối soát ${item.referenceCode}`}
+                            aria-label={`Chi tiết đối soát ${item.referenceCode}`}
+                            icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                            onClick={() => setDetail(item)}
+                          />
+                          {canRecordRefund && (
                           <TableIconAction
                             label="Ghi nhận đã hoàn tiền"
                             aria-label="Ghi nhận đã hoàn tiền"
@@ -442,9 +472,9 @@ export function ReceptionNeedsActionPage({
                               setErrorMsg(null)
                             }}
                           />
+                          )}
                         </TableActionGroup>
                       </td>
-                    )}
                   </tr>
                 )
               })
@@ -467,6 +497,8 @@ export function ReceptionNeedsActionPage({
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 text-[13px] leading-5">
               <dt className="text-text-muted">Học viên</dt><dd>{detail.memberName}</dd>
               <dt className="text-text-muted">Email</dt><dd className="wrap-anywhere">{detail.memberCode}</dd>
+              <dt className="text-text-muted">Phải thu</dt><dd className="tabular-nums">{detail.expectedAmount != null ? formatVnd(detail.expectedAmount) : '—'}</dd>
+              <dt className="text-text-muted">Đã nhận</dt><dd className="tabular-nums">{formatVnd(detail.receivedAmount)}</dd>
               <dt className="text-text-muted">Nội dung</dt><dd>{detail.targetName}</dd>
               <dt className="text-text-muted">Phân loại</dt><dd>{getTypeLabel(detail.type)}</dd>
               <dt className="text-text-muted">Lý do</dt><dd>{formatNeedsActionReason(detail.reason)}</dd>
@@ -489,7 +521,7 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Số tiền đã hoàn (₫) *
+                  Số tiền đã hoàn (₫) <span className="text-brand-orange">*</span>
                 </span>
                 <input
                   type="text"
@@ -504,7 +536,7 @@ export function ReceptionNeedsActionPage({
 
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Ngày chuyển tiền hoàn *
+                  Ngày chuyển tiền hoàn <span className="text-brand-orange">*</span>
                 </span>
                 <DatePicker
                   required
@@ -517,7 +549,7 @@ export function ReceptionNeedsActionPage({
               </label>
               <label className="flex flex-col gap-[6px]">
                 <span className="font-sans text-[12px] font-medium text-text-secondary">
-                  Mã tham chiếu giao dịch hoàn tiền *
+                  Mã tham chiếu giao dịch hoàn tiền <span className="text-brand-orange">*</span>
                 </span>
                 <input
                   type="text"

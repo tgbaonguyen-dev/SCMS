@@ -235,6 +235,29 @@ public class MembershipAndSupportServiceTests
     }
 
     [Fact]
+    public async Task TicketChangesWakeHandlersAndOwnerWithoutLeakingOtherMembersActivity()
+    {
+        using var changes = new SupportTicketChanges();
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Guid staff = await changes.WaitAsync(null, null, cancel.Token);
+        Guid owner = await changes.WaitAsync(10, null, cancel.Token);
+        Guid other = await changes.WaitAsync(20, null, cancel.Token);
+        var firstTab = changes.WaitAsync(10, owner, cancel.Token);
+        var secondTab = changes.WaitAsync(10, owner, cancel.Token);
+        var unrelated = changes.WaitAsync(20, other, cancel.Token);
+
+        changes.Publish(10);
+
+        Assert.NotEqual(owner, await firstTab);
+        Assert.Equal(await firstTab, await secondTab);
+        // A change between two requests must also be observed.
+        Assert.NotEqual(staff, await changes.WaitAsync(null, staff, cancel.Token));
+        Assert.False(unrelated.IsCompleted);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => unrelated);
+    }
+
+    [Fact]
     public async Task AddReplyNotifiesOwnerWhenStaffRepliesAndSkipsSelfNotification()
     {
         var ticket = new SupportTicket
@@ -249,8 +272,12 @@ public class MembershipAndSupportServiceTests
         var ticketRepo = new FakeSupportTicketRepository(ticket);
         var uow = new FakeUow();
 
+        using var changes = new SupportTicketChanges();
         SupportTicketService staffService = CreateSupportTicketService(
-            ticketRepo, new FakeRoomRepository(null), new FakeEquipmentRepository(null), uow, new FakeUser(3, RoleCodes.Receptionist));
+            ticketRepo, new FakeRoomRepository(null), new FakeEquipmentRepository(null), uow, new FakeUser(3, RoleCodes.Receptionist), changes);
+        SupportTicketService ownerService = CreateSupportTicketService(
+            ticketRepo, new FakeRoomRepository(null), new FakeEquipmentRepository(null), uow, new FakeUser(10, RoleCodes.Member), changes);
+        Guid initial = await ownerService.WaitForChangesAsync(null);
         await staffService.AddReplyAsync(8, new CreateTicketReplyRequest { Content = "Đã kiểm tra cho bạn." });
 
         Notification notification = Assert.Single(ticketRepo.AddedNotifications);
@@ -258,10 +285,11 @@ public class MembershipAndSupportServiceTests
         Assert.Equal("TICKET_REPLIED", notification.EventType);
         Assert.Equal("/member/support", notification.Link);
 
-        SupportTicketService ownerService = CreateSupportTicketService(
-            ticketRepo, new FakeRoomRepository(null), new FakeEquipmentRepository(null), uow, new FakeUser(10, RoleCodes.Member));
+        Assert.NotEqual(initial, await ownerService.WaitForChangesAsync(null));
+        Guid staffRevision = await staffService.WaitForChangesAsync(null);
         await ownerService.AddReplyAsync(8, new CreateTicketReplyRequest { Content = "Cảm ơn bạn." });
 
+        Assert.NotEqual(staffRevision, await staffService.WaitForChangesAsync(null));
         Assert.Single(ticketRepo.AddedNotifications);
     }
 
@@ -331,7 +359,8 @@ public class MembershipAndSupportServiceTests
         IRoomRepository roomRepository,
         IEquipmentRepository equipmentRepository,
         IUnitOfWork unitOfWork,
-        ICurrentUserAccessor currentUser)
+        ICurrentUserAccessor currentUser,
+        SupportTicketChanges? changes = null)
     {
         return new SupportTicketService(
             ticketRepository,
@@ -342,7 +371,8 @@ public class MembershipAndSupportServiceTests
             new CreateSupportTicketRequestValidator(),
             new CreateTicketReplyRequestValidator(),
             new UpdateTicketStatusRequestValidator(),
-            NullLogger<SupportTicketService>.Instance);
+            NullLogger<SupportTicketService>.Instance,
+            changes ?? new SupportTicketChanges());
     }
 
     private static MembershipService CreateMembershipService(FakeUser user)

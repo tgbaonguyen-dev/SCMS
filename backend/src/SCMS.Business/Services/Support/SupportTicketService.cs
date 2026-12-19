@@ -25,6 +25,7 @@ public class SupportTicketService : ISupportTicketService
     private readonly IValidator<CreateTicketReplyRequest> _replyValidator;
     private readonly IValidator<UpdateTicketStatusRequest> _statusValidator;
     private readonly ILogger<SupportTicketService> _logger;
+    private readonly SupportTicketChanges _changes;
     private readonly IPermissionChecker _permissionChecker;
 
     public SupportTicketService(
@@ -37,6 +38,7 @@ public class SupportTicketService : ISupportTicketService
         IValidator<CreateTicketReplyRequest> replyValidator,
         IValidator<UpdateTicketStatusRequest> statusValidator,
         ILogger<SupportTicketService> logger,
+        SupportTicketChanges changes,
         IPermissionChecker? permissionChecker = null)
     {
         _ticketRepository = ticketRepository;
@@ -48,6 +50,7 @@ public class SupportTicketService : ISupportTicketService
         _replyValidator = replyValidator;
         _statusValidator = statusValidator;
         _logger = logger;
+        _changes = changes;
         _permissionChecker = permissionChecker ?? AllowAllPermissionChecker.Instance;
     }
 
@@ -66,6 +69,27 @@ public class SupportTicketService : ISupportTicketService
         return false;
     }
 
+    private async Task<int?> GetOwnerScopeAsync(CancellationToken ct)
+    {
+        if (await IsTicketHandlerAsync(ct))
+        {
+            return null;
+        }
+
+        if (_currentUser.RoleCode == RoleCodes.Receptionist)
+        {
+            throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
+        }
+
+        return _currentUser.UserId;
+    }
+
+    public async Task<Guid> WaitForChangesAsync(Guid? since, CancellationToken ct = default)
+    {
+        int? scope = await GetOwnerScopeAsync(ct);
+        return await _changes.WaitAsync(scope, since, ct);
+    }
+
     public async Task<PagedResult<SupportTicketListItemDto>> GetListAsync(
         string? status,
         string? category,
@@ -77,13 +101,7 @@ public class SupportTicketService : ISupportTicketService
         var (safePage, safePageSize) = PaginationParams.Normalize(page, pageSize);
 
         // Managers and Receptionists with ticket.handle can view tickets; Members and Coaches see their own.
-        bool isTicketHandler = await IsTicketHandlerAsync(ct);
-        if (_currentUser.RoleCode == RoleCodes.Receptionist && !isTicketHandler)
-        {
-            throw new ForbiddenException("Bạn không có quyền xem danh sách phiếu hỗ trợ.");
-        }
-
-        int? scopedOwner = isTicketHandler ? memberId : _currentUser.UserId;
+        int? scopedOwner = await GetOwnerScopeAsync(ct) ?? memberId;
 
         var (items, totalCount) = await _ticketRepository.GetPagedAsync(
             status, category, scopedOwner, safePage, safePageSize, ct);
@@ -240,6 +258,7 @@ public class SupportTicketService : ISupportTicketService
 
         _ticketRepository.Add(ticket);
         await _unitOfWork.SaveChangesAsync(ct);
+        _changes.Publish(ownerId);
 
         // Notify active managers/receptionists of the new ticket, and notify the member if created on their behalf.
         IReadOnlyList<(int UserId, string RoleCode)> handlers = await _ticketRepository.GetActiveTicketHandlersAsync(ct);
@@ -295,6 +314,7 @@ public class SupportTicketService : ISupportTicketService
     {
         await ValidationHelper.ValidateAndThrowAsync(_replyValidator, request, ct);
 
+        int ownerId = 0;
         SupportTicketReplyDto result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async innerCt =>
         {
@@ -347,8 +367,11 @@ public class SupportTicketService : ISupportTicketService
             _logger.LogInformation("Added reply {ReplyId} to support ticket {TicketId}", reply.Id, ticket.Id);
 
             SupportTicketReply? detail = await _ticketRepository.GetReplyDetailAsync(reply.Id, innerCt);
+            ownerId = ticket.OwnerId;
             result = SupportTicketReplyDto.From(detail ?? reply);
         }, ct);
+
+        _changes.Publish(ownerId);
 
         return result;
     }
@@ -412,6 +435,8 @@ public class SupportTicketService : ISupportTicketService
             SupportTicket? detail = await _ticketRepository.GetByIdDetailAsync(ticket.Id, innerCt);
             result = SupportTicketDetailDto.From(detail ?? ticket);
         }, ct);
+
+        _changes.Publish(result.OwnerId);
 
         return result;
     }

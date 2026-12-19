@@ -221,7 +221,6 @@ test.describe('Image upload, G09 course reopen, and unified room adapters', () =
       await loginViaUi(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/manager/courses')
       await page.getByPlaceholder('Tìm theo tên khóa hoặc môn…').fill(uniqueName)
-      await page.getByRole('button', { name: 'Tìm', exact: true }).click()
 
       await expect(page.getByText(uniqueName)).toBeVisible({ timeout: 10000 })
       await page.getByRole('button', { name: `Mở lại khóa ${uniqueName}` }).click()

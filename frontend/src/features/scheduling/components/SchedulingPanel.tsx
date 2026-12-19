@@ -32,7 +32,7 @@ export function RecordPanel<T>({ title, load, onClose, onBusy, onOutdated, child
   useEffect(() => () => onBusy(false), [onBusy])
 
   return (
-    <ManagementDialog title={title(record)} onClose={close}>
+    <ManagementDialog size="wide" title={title(record)} onClose={close}>
       {resource.status === 'error' && (
         <InlineBanner variant="error" title="Không tải được dữ liệu mới nhất" description={resource.message}
           actionLabel="Thử lại" onAction={retry} />

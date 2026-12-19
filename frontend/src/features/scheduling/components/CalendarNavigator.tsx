@@ -1,40 +1,41 @@
-import { useState, type FormEvent } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { managementControl } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { DatePicker } from '@/components/ui/DatePicker'
 
-/** Previous / current / next period and "go to date", shared by the staff calendars. */
-export function CalendarNavigator({ unit, title, onPrevious, onNext, onCurrent, onJump }: {
-  unit: 'Tuần' | 'Tháng'
+const stepButton =
+  'inline-flex size-10 shrink-0 cursor-pointer items-center justify-center text-text-secondary transition-colors hover:bg-white/[0.06] hover:text-text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange'
+
+/**
+ * Previous / next period, "back to now" and "go to date", shared by the calendars.
+ * The date field jumps as soon as a complete date is entered, so there is no separate button.
+ */
+export function CalendarNavigator({ unit, title, currentLabel, onPrevious, onNext, onCurrent, onJump }: {
+  unit: 'Ngày' | 'Tuần' | 'Tháng'
+  /** Text of the "back to now" button. Defaults to "{unit} này". */
+  currentLabel?: string
   title: string
   onPrevious: () => void
   onNext: () => void
   onCurrent: () => void
   onJump: (dateIso: string) => void
 }) {
-  const [date, setDate] = useState('')
-  const [invalid, setInvalid] = useState(false)
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setInvalid(!date)
-    if (date) onJump(date)
-  }
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" className="px-3 py-2.5" onClick={onPrevious}>{unit} trước</Button>
-        <p role="status" className="text-sm font-semibold text-text-primary max-sm:order-first max-sm:w-full">{title}</p>
-        <Button variant="secondary" className="px-3 py-2.5" onClick={onNext}>{unit} sau</Button>
-        <Button variant="ghost" className="px-3 py-2.5" onClick={onCurrent}>{unit} này</Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex items-stretch divide-x divide-border-default overflow-hidden rounded-lg border border-border-strong bg-bg-surface max-sm:w-full">
+        <button type="button" aria-label={`${unit} trước`} title={`${unit} trước`} className={stepButton} onClick={onPrevious}>
+          <ChevronLeft className="size-4" aria-hidden="true" />
+        </button>
+        <p role="status" className="flex min-w-[168px] grow items-center justify-center whitespace-nowrap px-3 text-sm font-semibold tabular-nums text-text-primary">
+          {title}
+        </p>
+        <button type="button" aria-label={`${unit} sau`} title={`${unit} sau`} className={stepButton} onClick={onNext}>
+          <ChevronRight className="size-4" aria-hidden="true" />
+        </button>
       </div>
-      <form onSubmit={submit} className="flex items-center gap-2">
-        <DatePicker aria-label="Đi tới ngày" aria-invalid={invalid}
-          className={`${managementControl} w-[164px] ${invalid ? 'border-status-danger' : ''}`} value={date}
-          onChange={(event) => { setDate(event.target.value); setInvalid(false) }} />
-        <Button type="submit" variant="secondary" className="px-3 py-2.5">Đi tới</Button>
-      </form>
+      <Button variant="secondary" className="min-h-10 px-3 py-2" onClick={onCurrent}>{currentLabel ?? `${unit} này`}</Button>
+      <DatePicker aria-label="Đi tới ngày" placeholder="Đi tới ngày" className={`${managementControl} w-[164px]`}
+        onChange={(event) => { if (event.target.value) onJump(event.target.value) }} />
     </div>
   )
 }

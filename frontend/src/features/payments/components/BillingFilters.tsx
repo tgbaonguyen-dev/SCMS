@@ -1,6 +1,5 @@
-import { PortalSearchField, filterRow, filterDivider } from '@/components/ui/PortalFilters'
 import type { FormEvent, ReactNode } from 'react'
-import { Button } from '@/components/ui/Button'
+import { ListToolbar, type ToolbarSort } from '@/components/management/ListToolbar'
 
 interface BillingFiltersProps {
   label: string
@@ -11,21 +10,26 @@ interface BillingFiltersProps {
   onSubmit: (event: FormEvent) => void
   onReset: () => void
   hasFilters: boolean
-  children: ReactNode
+  /** Records that match, shown by the toolbar. Leave unset when the page shows its own count. */
+  resultCount?: number
+  tabs?: ReactNode
+  sort?: ToolbarSort
+  error?: string | null
+  children?: ReactNode
 }
 
+/** Billing search + filters of the reception portal: the shared list toolbar with the billing test ids. */
 export function BillingFilters({
-  label, placeholder, keyword, maxLength, onChange, onSubmit, onReset, hasFilters, children,
+  label, placeholder, keyword, maxLength, onChange, onSubmit, onReset, hasFilters, resultCount, tabs, sort, error, children,
 }: BillingFiltersProps) {
   return (
-    <form className={`${filterRow} ${filterDivider}`} onSubmit={onSubmit}>
-      <PortalSearchField label={label} data-testid="billing-keyword" maxLength={maxLength}
-        value={keyword} onChange={event => onChange(event.target.value)} placeholder={placeholder} />
+    <ListToolbar
+      label={label} placeholder={placeholder} searchMaxLength={maxLength}
+      searchText={keyword} onSearchText={onChange} onSubmit={onSubmit} onClear={onReset}
+      isFiltered={hasFilters} resultCount={resultCount} tabs={tabs} sort={sort} error={error}
+      searchTestId="billing-keyword" submitTestId="billing-search" clearTestId="billing-reset"
+    >
       {children}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" data-testid="billing-search">Tìm</Button>
-        {hasFilters && <Button type="button" variant="secondary" data-testid="billing-reset" onClick={onReset}>Xóa bộ lọc</Button>}
-      </div>
-    </form>
+    </ListToolbar>
   )
 }

@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/Button'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -6,6 +8,7 @@ import { listAll } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures, listHolidayClosures, vnDateTimeToIso } from '@/features/catalog/api/closureApi'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { sessionDurationError } from '../schemas/classValidation'
+import type { OpeningHourEntry } from '@/features/reporting/types/manager.types'
 import { addDaysIso, formatDateVn, timeToMinutes, todayIsoVn } from '@/utils/date'
 
 export interface Slot {
@@ -29,6 +32,20 @@ interface Props {
   hint?: string
   onChange: (slot: Slot) => void
   blocked?: { start: number; end: number; roomId?: number }
+  /** Slots already chosen for other sessions of the same plan. They are not saved yet, so the server does not know them. */
+  reserved?: readonly ReservedSlot[]
+  /** The center's opening hours; cells outside them are locked, as the server refuses them. */
+  openingHours?: readonly OpeningHourEntry[]
+}
+
+export interface ReservedSlot {
+  startsAt: number
+  endsAt: number
+  roomId: number
+  coachId: number
+  classId: number
+  /** Names the session that holds the slot, e.g. "Yoga K01 · Buổi 3". */
+  label: string
 }
 
 const SHORT_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'] as const
@@ -56,6 +73,8 @@ export function SlotPicker({
   hint,
   onChange,
   blocked,
+  reserved,
+  openingHours,
 }: Props) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -94,13 +113,9 @@ export function SlotPicker({
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#0b0d12] px-3.5 py-2.5 text-xs text-rose-300">
         <span>Không tải được lịch trống của phòng.</span>
-        <button
-          type="button"
-          onClick={retry}
-          className="cursor-pointer rounded border border-white/[0.14] px-2.5 py-1 font-medium text-text-primary transition-colors hover:border-white/[0.28]"
-        >
+        <Button size="sm" variant="secondary" onClick={retry}>
           Thử lại
-        </button>
+        </Button>
       </div>
     )
   }
@@ -142,6 +157,9 @@ export function SlotPicker({
     if (blocked && (!blocked.roomId || blocked.roomId === roomId) && blocked.start < end && blocked.end > start) {
       return { kind: 'muted', label: 'Khóa lịch' }
     }
+    const rule = openingHours?.find((item) => item.day === isoWeekday(date))
+    if (rule?.closed) return { kind: 'muted', label: 'Đóng cửa' }
+    if (rule && (value.start < rule.open || value.end > rule.close)) return { kind: 'muted', label: 'Ngoài giờ' }
     if (
       closures.some(
         (c) =>
@@ -165,6 +183,13 @@ export function SlotPicker({
     if (conflict) return { kind: 'conflict', label: `Trùng HV · ${conflict.className}` }
     if (coachId > 0 && busy.some((s) => s.coachId === coachId)) return { kind: 'conflict', label: 'HLV bận' }
     if (busy.some((s) => s.roomId === roomId)) return { kind: 'conflict', label: 'Có lớp' }
+    const taken = reserved?.filter((r) => r.startsAt < end && r.endsAt > start) ?? []
+    const sameClass = taken.find((r) => classId !== undefined && r.classId === classId)
+    if (sameClass) return { kind: 'conflict', label: `Trùng lớp · ${sameClass.label}` }
+    const sameCoach = coachId > 0 ? taken.find((r) => r.coachId === coachId) : undefined
+    if (sameCoach) return { kind: 'conflict', label: `HLV bận · ${sameCoach.label}` }
+    const sameRoom = taken.find((r) => r.roomId === roomId)
+    if (sameRoom) return { kind: 'conflict', label: `Đã xếp · ${sameRoom.label}` }
     return { kind: 'available' }
   }
 
@@ -215,7 +240,7 @@ export function SlotPicker({
         </div>
       </div>
 
-      <PaginatedRows rows={rooms} hideSinglePage>
+      <PaginatedRows fixedPageSize={MANAGEMENT_PAGE_SIZE} rows={rooms}>
         {(pageRows) => (
           <div data-testid="slot-grid" className="max-h-72 overflow-x-auto">
             <div className="min-w-[500px] select-none divide-y divide-white/[0.06]">

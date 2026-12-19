@@ -1,8 +1,8 @@
-import { useId, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, useState, type ChangeEvent, type ComponentPropsWithRef, type ReactNode } from 'react'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { cn } from '@/utils/cn'
 
-export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
+export interface TextFieldProps extends Omit<ComponentPropsWithRef<'input'>, 'id'> {
   id?: string
   label: string
   required?: boolean
@@ -56,7 +56,7 @@ export function TextField({
           placeholder={inputProps.placeholder}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
-          className={cn('min-h-[46px] w-full px-4 py-3', className)}
+          className={cn('min-h-10 w-full px-3 py-2', className)}
           onChange={(e) => {
             inputProps.onChange?.(e as unknown as ChangeEvent<HTMLInputElement>)
           }}
@@ -64,10 +64,10 @@ export function TextField({
       ) : (
         <div
           className={cn(
-            'flex w-full items-center justify-between gap-3 rounded-[7px] border bg-[#0b0d12] px-[16px] py-[12px] shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] transition-[border-color,background-color,box-shadow] duration-150',
+            'flex w-full items-center justify-between gap-3 min-h-10 rounded-lg border bg-bg-surface px-3 py-2 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)] transition-[border-color,background-color,box-shadow] duration-150',
             error
               ? 'border-status-danger focus-within:border-status-danger'
-              : 'border-white/[0.12] hover:border-white/[0.24] focus-within:border-brand-orange focus-within:bg-[#0e1017] focus-within:ring-2 focus-within:ring-brand-orange/25',
+              : 'border-border-strong hover:border-text-muted focus-within:border-brand-orange focus-within:ring-2 focus-within:ring-brand-orange/25',
             disabled && 'opacity-60',
           )}
         >

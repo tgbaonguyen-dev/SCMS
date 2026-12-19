@@ -82,24 +82,25 @@ test.describe('C04 training plans — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/plans')
-      const card = page.locator('article', { hasText: title })
+      const card = page.getByRole('row').filter({ hasText: title })
       await expect(card).toBeVisible()
-      await expect(card.getByText('08/12/2026 – 10/12/2026')).toBeVisible()
+      await expect(card.getByRole('cell', { name: '08/12/2026', exact: true })).toBeVisible()
+      await expect(card.getByRole('cell', { name: '10/12/2026', exact: true })).toBeVisible()
 
-      await card.getByRole('button', { name: 'XÓA', exact: true }).click()
+      await card.getByRole('button', { name: /^Xóa kế hoạch/ }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toContainText('không thể hoàn tác')
       // Cancel keeps the plan.
       await dialog.getByRole('button', { name: 'GIỮ LẠI' }).click()
       await expect(card).toBeVisible()
 
-      await card.getByRole('button', { name: 'XÓA', exact: true }).click()
+      await card.getByRole('button', { name: /^Xóa kế hoạch/ }).click()
       await page.getByRole('button', { name: 'XÓA KẾ HOẠCH' }).click()
-      await expect(page.locator('article', { hasText: title })).toHaveCount(0)
+      await expect(page.getByRole('row').filter({ hasText: title })).toHaveCount(0)
 
       await page.reload()
       await expect(page.getByRole('heading', { level: 1, name: 'Kế Hoạch Tập' })).toBeVisible()
-      await expect(page.locator('article', { hasText: title })).toHaveCount(0)
+      await expect(page.getByRole('row').filter({ hasText: title })).toHaveCount(0)
       expect((await listPlans(request, token)).some((p) => p.id === plan.id)).toBe(false)
       expect(pageErrors).toEqual([])
     } finally {
@@ -135,15 +136,14 @@ test.describe('C04 training plans — real API', () => {
       await expect(tabs.getByRole('tab', { name: `Tất cả (${all.length})` })).toBeVisible()
       await expect(tabs.getByRole('tab', { name: `Cả lớp (${classCount})` })).toBeVisible()
       await expect(tabs.getByRole('tab', { name: `Cá nhân (${memberCount})` })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Kế hoạch chung của lớp/ })).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Kế hoạch riêng theo học viên/ })).toBeVisible()
+      await expect(page.getByRole('table', { name: 'Danh sách kế hoạch tập luyện' })).toBeVisible()
+      await expect(page.getByRole('row').filter({ hasText: memberTitle }).getByText(/^Học viên:/)).toBeVisible()
 
       await tabs.getByRole('tab', { name: /^Cá nhân/ }).click()
-      await expect(page.getByRole('heading', { name: /Kế hoạch chung của lớp/ })).toHaveCount(0)
-      await expect(page.locator('article', { hasText: memberTitle })).toBeVisible()
+      await expect(page.getByRole('row').filter({ hasText: memberTitle })).toBeVisible()
 
       await tabs.getByRole('tab', { name: /^Cả lớp/ }).click()
-      await expect(page.locator('article', { hasText: memberTitle })).toHaveCount(0)
+      await expect(page.getByRole('row').filter({ hasText: memberTitle })).toHaveCount(0)
 
       // Creation modal defaults to the scope of the open tab.
       await tabs.getByRole('tab', { name: /^Cá nhân/ }).click()
@@ -179,17 +179,17 @@ test.describe('C04 training plans — real API', () => {
     await page.goto('/coach/plans')
     await chooseOption(classFilterSelect(page), FX.className)
 
-    await expect(page.locator('article', { hasText: 'Riêng Năm' })).toBeVisible()
-    await expect(page.locator('article', { hasText: 'Riêng Sáu' })).toBeVisible()
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Năm' })).toBeVisible()
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Sáu' })).toBeVisible()
     const tabs = page.getByRole('tablist', { name: 'Lọc theo phạm vi kế hoạch' })
     await expect(tabs.getByRole('tab', { name: 'Cá nhân (2)' })).toBeVisible()
 
     await chooseOption(selectTrigger(page, MEMBER_FILTER), 'Học viên Sáu')
-    await expect(page.locator('article', { hasText: 'Riêng Năm' })).toHaveCount(0)
-    await expect(page.locator('article', { hasText: 'Riêng Sáu' })).toBeVisible()
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Năm' })).toHaveCount(0)
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Sáu' })).toBeVisible()
     await expect(tabs.getByRole('tab', { name: 'Cá nhân (1)' })).toBeVisible()
     // Class plans are not affected by the member filter.
-    await expect(page.locator('article', { hasText: 'Chung A' })).toBeVisible()
+    await expect(page.getByRole('row').filter({ hasText: 'Chung A' })).toBeVisible()
   })
 
   test('editing a plan preserves effectiveTo and untouched fields (no overwrite with class end date)', async ({
@@ -209,8 +209,8 @@ test.describe('C04 training plans — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.coach)
       await page.goto('/coach/plans')
-      const card = page.locator('article', { hasText: title })
-      await card.getByRole('button', { name: /CHỈNH SỬA/ }).click()
+      const card = page.getByRole('row').filter({ hasText: title })
+      await card.getByRole('button', { name: /chỉnh sửa/i }).click()
       const dialog = page.getByRole('dialog', { name: 'Chỉnh sửa kế hoạch tập luyện' })
       await expectDateValue(datePickerTrigger(dialog, 'Hiệu lực đến ngày (tùy chọn)'), '2026-12-11')
       await dialog.getByLabel('Nội dung kế hoạch tập luyện *').fill('Nội dung đã sửa')
@@ -220,7 +220,9 @@ test.describe('C04 training plans — real API', () => {
       const after = (await listPlans(request, token)).find((p) => p.id === plan.id)
       expect(after?.effectiveTo).toBe('2026-12-11')
       expect(after?.effectiveDate).toBe('2026-12-08')
-      await expect(page.locator('article', { hasText: title }).getByText('08/12/2026 – 11/12/2026')).toBeVisible()
+      const row = page.getByRole('row').filter({ hasText: title })
+      await expect(row.getByRole('cell', { name: '08/12/2026', exact: true })).toBeVisible()
+      await expect(row.getByRole('cell', { name: '11/12/2026', exact: true })).toBeVisible()
     } finally {
       await deletePlanQuietly(request, token, plan.id)
     }
@@ -243,10 +245,10 @@ test.describe('C04 training plans — real API', () => {
     try {
       await loginCached(page, SEEDED_ACCOUNTS.manager)
       await page.goto('/coach/plans')
-      const card = page.locator('article', { hasText: title })
+      const card = page.getByRole('row').filter({ hasText: title })
       await expect(card).toBeVisible()
-      await expect(card.getByRole('button', { name: 'XÓA', exact: true })).toHaveCount(0)
-      await expect(card.getByRole('button', { name: /CHỈNH SỬA/ })).toHaveCount(0)
+      await expect(card.getByRole('button', { name: /^Xóa kế hoạch/ })).toHaveCount(0)
+      await expect(card.getByRole('button', { name: /chỉnh sửa/i })).toHaveCount(0)
       await expect(page.getByRole('button', { name: /TẠO KẾ HOẠCH/ })).toHaveCount(0)
 
       const managerToken = await apiToken(request, SEEDED_ACCOUNTS.manager.email)
@@ -274,7 +276,7 @@ test.describe('C04 training plans — real API', () => {
     await expect(page.getByText('Chưa có kế hoạch nào khớp bộ lọc hiện tại.').or(page.getByText('Chưa có kế hoạch tập luyện nào cho lớp này.'))).toBeVisible()
     await page.waitForTimeout(2200)
     // Class 1's plans arrived late and were dropped.
-    await expect(page.locator('article')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Chi tiết kế hoạch/ })).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'Tất cả (0)' })).toBeVisible()
   })
 
@@ -291,12 +293,12 @@ test.describe('C04 training plans — real API', () => {
     const classSelect = classFilterSelect(page)
     await chooseOption(classSelect, FX.className)
     await chooseOption(selectTrigger(page, MEMBER_FILTER), 'Học viên Sáu')
-    await expect(page.locator('article', { hasText: 'Riêng Năm' })).toHaveCount(0)
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Năm' })).toHaveCount(0)
     await chooseOption(classSelect, FINISHED_CLASS_NAME)
     await chooseOption(classSelect, FX.className)
     // The member filter is back on its first option (all members).
     await expectSelectedText(selectTrigger(page, MEMBER_FILTER), /^Tất cả/)
-    await expect(page.locator('article', { hasText: 'Riêng Năm' })).toBeVisible()
+    await expect(page.getByRole('row').filter({ hasText: 'Riêng Năm' })).toBeVisible()
   })
 
   test('creating an individual plan shows the member’s goal and injury notes from the roster, plus character counters', async ({ page, request }) => {
@@ -336,7 +338,7 @@ test.describe('C04 training plans — real API', () => {
     await page.waitForLoadState('networkidle')
     failPlans = false
     await alert.getByRole('button', { name: 'THỬ LẠI' }).click()
-    await expect(page.locator('article').first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Chi tiết kế hoạch/ }).first()).toBeVisible()
 
     let failClasses = true
     await page.route(/\/api\/classes\?/, (route) => (failClasses ? route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: 'Danh sách lớp lỗi.' } }) : route.continue()))

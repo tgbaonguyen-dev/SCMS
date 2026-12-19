@@ -1,4 +1,4 @@
-import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -8,6 +8,7 @@ import { StatusDot } from '@/components/domain/StatusDot'
 import { LoadErrorState } from '@/components/feedback/LoadErrorState'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { env } from '@/config/env'
 import { reportAccessDenied } from '@/config/portalAccess'
 import { ROUTES } from '@/config/routes'
@@ -412,6 +413,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
   )
   const [reviewsByClass, setReviewsByClass] = useState<Record<string, SubmittedReviewData>>({})
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false)
+  const [isSyllabusOpen, setIsSyllabusOpen] = useState(false)
   // Outcome of the training-summary read per class: a failed read is an error with a retry, never an empty class.
   const [summaryRead, setSummaryRead] = useState<
     { classId: string; status: 'loading' | 'ready' } | { classId: string; status: 'error'; failure: LoadFailure } | null
@@ -752,10 +754,10 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         {/* Left Sidebar: Compact Uniform Class Switcher */}
         <aside
           aria-label="Danh sách lớp đã đăng ký"
-          className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md xl:sticky xl:top-6"
+          className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md xl:sticky xl:top-6"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+            <h2 className="font-sans text-[17px] font-bold tracking-[-0.01em] text-text-primary">
               Lớp của tôi
             </h2>
             <span className="whitespace-nowrap rounded-md border border-white/[0.08] bg-[#14161f] px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-text-secondary">
@@ -764,7 +766,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
           </div>
 
           {showStatusFilter ? (
-            <div role="group" aria-label="Lọc lớp theo trạng thái" className={filterTabs}>
+            <div role="group" aria-label="Lọc lớp theo trạng thái" className="grid grid-cols-2 gap-1.5">
               {(
                 [
                   { id: 'IN_PROGRESS', label: 'Đang học' },
@@ -782,7 +784,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectStatusFilter(opt.id)}
-                      className={filterTab}
+                      className={`${filterTab} w-full px-2 text-center`}
                     >
                       {opt.label}
                     </button>
@@ -845,7 +847,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         </span>
                       ) : null}
                     </div>
-                    <span className="font-display text-[15px] font-bold leading-snug text-text-primary">
+                    <span className="font-sans text-[15px] font-bold leading-snug text-text-primary">
                       {cls.name}
                     </span>
                     <span className="truncate font-sans text-xs text-text-muted">
@@ -859,13 +861,13 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         </aside>
 
         {/* Right Workspace: Selected Class Hero + 5 Training Tabs */}
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border-default bg-bg-card backdrop-blur-md">
           {/* Selected Class Hero Summary */}
           <motion.section
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+            className="flex flex-col gap-4 border-b border-border-divider p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -898,17 +900,16 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     </>
                   ) : null}
                 </div>
-                <h2 className="font-display text-[22px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
+                <h2 className="font-sans text-[22px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
                   {currentClass.name}
                 </h2>
               </div>
 
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {trainingReady && outline?.id === currentClass.id && outline.text && (
-                  <details data-testid="member-syllabus" key={currentClass.id} className="max-w-lg">
-                    <summary className="cursor-pointer text-sm text-brand-orange">Xem đề cương lớp</summary>
-                    <p className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm">{outline.text}</p>
-                  </details>
+                  <Button type="button" variant="secondary" data-testid="member-syllabus" onClick={() => setIsSyllabusOpen(true)}>
+                    Xem đề cương lớp
+                  </Button>
                 )}
                 {currentClass.status === 'COMPLETED' ? (
                   <Button
@@ -957,9 +958,9 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.26, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6"
+            className="flex flex-col gap-5 p-5 sm:p-6"
           >
-            <div className={`${filterTabs} border-b border-white/[0.07] pb-3.5`}>
+            <div role="group" aria-label="Nội dung lớp học" className="-mx-1 flex items-end gap-1 overflow-x-auto border-b border-border-divider px-1 [scrollbar-width:none]">
               {(
                 [
                   { id: 'attendance', label: 'Điểm danh' },
@@ -982,7 +983,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedTab({ classId: currentClass.id, id: tab.id })}
-                    className={filterTab}
+                    className="-mb-px cursor-pointer whitespace-nowrap border-b-2 border-transparent px-3.5 py-3 text-[13px] font-semibold text-text-secondary transition-colors hover:text-text-primary aria-pressed:border-brand-orange aria-pressed:text-brand-orange focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-orange"
                   >
                     {tab.label}
                   </button>
@@ -1011,7 +1012,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                       Tỷ lệ tham gia các buổi đã chốt của lớp{' '}
                       <strong className="text-text-primary">{currentClass.name}</strong>
                     </span>
-                    <span className="whitespace-nowrap font-display text-[22px] font-bold tabular-nums text-status-success">
+                    <span className="whitespace-nowrap font-sans text-[22px] font-bold tabular-nums text-status-success">
                       {attendanceRate !== null ? (
                         <>
                           <AnimatedNumber value={attendanceRate} suffix="%" /> Có mặt
@@ -1127,7 +1128,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                         Cập nhật {formatDateVn(plan.updatedAtIso)}
                       </span>
                     </div>
-                    <h3 className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
+                    <h3 className="font-sans text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
                       {plan.title}
                     </h3>
                   </div>
@@ -1245,7 +1246,7 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
                     </span>
                   </div>
 
-                  <h3 className="font-display text-[19px] font-bold text-text-primary">
+                  <h3 className="font-sans text-[19px] font-bold text-text-primary">
                     {msg.title}
                   </h3>
                   <p className="font-sans text-[14px] leading-[1.6] text-text-secondary">
@@ -1287,6 +1288,17 @@ export function MyClassDetailPage({ classId, onNavigate, onLoggedOut }: MyClassD
         onClose={() => setIsReviewModalOpen(false)}
         onSubmit={handleReviewSubmitted}
       />
+
+      {isSyllabusOpen && trainingReady && outline?.id === currentClass.id && outline.text && (
+        <ManagementDialog
+          size="standard"
+          title="Đề cương lớp"
+          description={currentClass.name}
+          onClose={() => setIsSyllabusOpen(false)}
+        >
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-text-primary">{outline.text}</p>
+        </ManagementDialog>
+      )}
     </MemberPortalLayout>
   )
 }

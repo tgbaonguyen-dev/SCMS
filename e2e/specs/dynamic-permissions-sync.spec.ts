@@ -166,37 +166,26 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     await expectOpens(page, '/reception/cash-summary')
   })
 
-  test('Coach without ai.recommend, message.send, review.view_own: menu, route and API are closed, core pages stay open', async ({ page, request }) => {
+  test('Coach without message.send, review.view_own: the messaging controls are closed, core pages stay open', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     const pageErrors = trackPageErrors(page)
-    await setRole(request, 'COACH', { off: ['ai.recommend', 'message.send', 'message.email', 'review.view_own'] })
+    await setRole(request, 'COACH', { off: ['message.send', 'message.email', 'review.view_own'] })
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
     await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible({ timeout: 10_000 })
-    // Menu and home shortcut for the AI screen are both gone; the core shortcuts stay.
-    await expect(page.getByRole('button', { name: 'Gợi ý bài tập AI' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /Gợi ý AI/ })).toHaveCount(0)
+    // The core shortcuts stay.
     await expect(page.getByRole('button', { name: /Điểm danh & Kết quả/ }).first()).toBeVisible()
-    await expectForbidden(page, '/coach/ai-recommendations')
     // attendance.own and plan.manage are core permissions: they cannot be turned off, so those pages stay open.
     await expectOpens(page, '/coach/sessions')
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
-    // Backend enforcement: the quota endpoint behind the AI screen refuses the coach as well.
-    const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const quota = await request.get(`${E2E_API_BASE_URL}/api/ai/recommendations/quota`, { headers: { Authorization: `Bearer ${token}` } })
-    expect(quota.status()).toBe(403)
     expect(pageErrors).toEqual([])
   })
 
-  test('Coach with the defaults again: the AI screen opens and its API answers', async ({ page, request }) => {
+  test('Coach with the defaults again: the core coach pages open', async ({ page, request }) => {
     test.skip(!(await isBackendReady(request)), 'Backend API is not running')
     await setRole(request, 'COACH', {})
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
     await expect(page.getByRole('heading', { name: /Xin chào/ })).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByRole('button', { name: /Gợi ý AI/ })).toBeVisible()
-    await expectOpens(page, '/coach/ai-recommendations')
-    const token = await getApiToken(request, SEEDED_ACCOUNTS.coach.email)
-    const quota = await request.get(`${E2E_API_BASE_URL}/api/ai/recommendations/quota`, { headers: { Authorization: `Bearer ${token}` } })
-    expect(quota.status()).toBe(200)
+    await expectOpens(page, '/coach/plans')
   })
 
   test('C06: message.send alone opens the page, sends none of the profile/notes/measurement requests and shows no restricted section', async ({ page, request }) => {
@@ -305,7 +294,7 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     const pageErrors = trackPageErrors(page)
     // The matrix of the two configurable roles is stripped down; the Manager is not affected.
     await setRole(request, 'RECEPTIONIST', { off: ['ticket.handle', 'report.cash_own'] })
-    await setRole(request, 'COACH', { off: ['ai.recommend', 'message.send', 'message.email'] })
+    await setRole(request, 'COACH', { off: ['message.send', 'message.email'] })
     const permissions = await permissionsOf(request, SEEDED_ACCOUNTS.manager.email)
     const matrix = (await (await request.get(`${E2E_API_BASE_URL}/api/permissions/matrix`, { headers: await managerHeaders(request) })).json()) as MatrixRow[]
     expect([...permissions].sort()).toEqual(matrix.map((row) => row.code).sort())
@@ -314,8 +303,6 @@ test.describe('SCMS-88 F15: screens follow the dynamic permission matrix', () =>
     for (const path of ['/manager/schedule', '/reception/cash-summary', '/coach/plans']) {
       await expectOpens(page, path)
     }
-    // Manager is read-only on the Coach AI screen (it is not sent a send/create action), as before.
-    await expectOpens(page, '/coach/ai-recommendations')
     expect(pageErrors).toEqual([])
   })
 

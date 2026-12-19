@@ -1,13 +1,14 @@
+import { SurfaceCard } from '@/components/ui/SurfaceCard'
 import { useMemo } from 'react'
 import {
   Area,
   AreaChart,
   Bar,
+  Cell,
   BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
+  LabelList,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -97,10 +98,10 @@ export function RevenueActivityChart({
   }, [fromDate, toDate, revenue, members, mode, groupBy])
 
   return (
-    <section className="flex min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+    <section className="flex h-full min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.07] pb-[16px]">
         <div className="min-w-0">
-          <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+          <h2 className="text-section-heading font-semibold text-text-primary">
             {mode === 'revenue' ? `Doanh thu thuần theo ${groupBy === 'month' ? 'tháng' : 'ngày'}` : 'Lượt vào & hội viên mới'}
           </h2>
           {onModeChange && mode === 'revenue' && revenue && (
@@ -151,7 +152,8 @@ export function RevenueActivityChart({
         )}
       </div>
 
-      <div className="mt-[18px] h-[270px] w-full min-w-0">
+      <div className="relative mt-[18px] min-h-[270px] w-full min-w-0 flex-1">
+        <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%">
           {mode === 'revenue' ? (
             <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
@@ -277,142 +279,80 @@ export function RevenueActivityChart({
             </BarChart>
           )}
         </ResponsiveContainer>
+        </div>
       </div>
     </section>
   )
 }
 
-export interface RevenueMixDonutProps {
-  revenue: RevenueReportDto | null
-}
-
-export function RevenueMixDonut({ revenue }: RevenueMixDonutProps) {
+export function RevenueComparison({ revenue }: { revenue: RevenueReportDto | null }) {
   const sources = revenue?.netBySource
-  const membershipVnd = sources?.membership ?? 0
-  const classVnd = sources?.classes ?? 0
-  const vietQrVnd = sources?.vietQr ?? 0
-  const cashVnd = sources?.cash ?? 0
-  const total = revenue?.netRevenueVnd ?? 0
-  // Negative balances cannot be represented as shares of a circle.
-  const showPie = total > 0 && membershipVnd >= 0 && classVnd >= 0 && membershipVnd + classVnd === total
-  const showMethod = total > 0 && cashVnd >= 0 && vietQrVnd >= 0 && cashVnd + vietQrVnd === total
-
-  const pieData = useMemo(() => {
-    if (!showPie) {
-      return [{ name: 'Chưa có dữ liệu', value: 1, color: '#27272a' }]
-    }
-    return [
-      { name: 'Gói hội viên', value: membershipVnd, color: '#ff7a00' },
-      { name: 'Lớp học trọn khóa', value: classVnd, color: '#e4e4e7' },
-    ]
-  }, [membershipVnd, classVnd, showPie])
-
-  const membershipPct = showPie ? Math.round((membershipVnd / total) * 100) : 0
-  const classPct = showPie ? 100 - membershipPct : 0
-  const vietQrPct = showMethod ? Math.round((vietQrVnd / total) * 100) : 0
-  const cashPct = showMethod ? 100 - vietQrPct : 0
+  const groups = sources && [
+    { label: 'Theo sản phẩm', rows: [
+      { name: 'Gói hội viên', value: sources.membership },
+      { name: 'Lớp học trọn khóa', value: sources.classes },
+    ] },
+    { label: 'Theo thanh toán', rows: [
+      { name: 'VietQR', value: sources.vietQr },
+      { name: 'Tiền mặt', value: sources.cash },
+    ] },
+  ]
+  // One shared scale so columns of both groups stay comparable; exact amounts are printed on every column.
+  const values = (groups ?? []).flatMap(({ rows }) => rows.map(({ value }) => value))
+  const domain: [number, number] = [Math.min(0, ...values), Math.max(1, ...values)]
 
   return (
-    <section className="flex min-w-0 flex-col justify-between rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
-      <div className="border-b border-white/[0.07] pb-[14px]">
-        <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
-          Nguồn doanh thu thuần
-        </h2>
-      </div>
-
-      <div className="relative my-2 flex h-[176px] items-center justify-center">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={pieData}
-              dataKey="value"
-              nameKey="name"
-              cx="50%"
-              cy="50%"
-              startAngle={90}
-              endAngle={-270}
-              innerRadius={58}
-              outerRadius={74}
-              paddingAngle={showPie ? 3 : 0}
-              animationDuration={650}
-              stroke="none"
-            >
-              {pieData.map((entry) => (
-                <Cell key={entry.name} fill={entry.color} />
-              ))}
-            </Pie>
-            {showPie && (
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload || payload.length === 0) return null
-                  const item = payload[0].payload as { name: string; value: number }
-                  return (
-                    <div className="rounded-[6px] border border-white/[0.12] bg-[#111116]/95 px-3 py-2 font-sans text-[12px] shadow-2xl">
-                      <p className="text-text-secondary">{item.name}</p>
-                      <p className="mt-0.5 font-semibold tabular-nums text-text-primary">
-                        {formatSignedVnd(item.value)}
-                      </p>
-                    </div>
-                  )
-                }}
-              />
-            )}
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-sans text-[11px] text-text-muted">Thu thuần</span>
-          <span className="mt-0.5 max-w-[110px] font-display text-[13px] font-bold tabular-nums text-text-primary">
-            {revenue ? formatSignedVnd(total) : '—'}
-          </span>
-        </div>
-      </div>
-
-      <div className="space-y-3 border-t border-white/[0.07] pt-[14px]">
-        <div className="space-y-2 font-sans text-[12px]">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-text-secondary">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-brand-orange" />
-              Gói hội viên
-            </span>
-            <span className="font-semibold tabular-nums text-text-primary">
-              {sources ? formatSignedVnd(membershipVnd) : '—'}{' '}
-              {showPie && <span className="font-normal text-text-muted">({membershipPct}%)</span>}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 text-text-secondary">
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-zinc-200" />
-              Lớp học trọn khóa
-            </span>
-            <span className="font-semibold tabular-nums text-text-primary">
-              {sources ? formatSignedVnd(classVnd) : '—'}{' '}
-              {showPie && <span className="font-normal text-text-muted">({classPct}%)</span>}
-            </span>
-          </div>
-        </div>
-
-        <div className="border-t border-white/[0.06] pt-3">
-          <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
-            <span>VietQR {showMethod ? `${vietQrPct}%` : sources ? formatSignedVnd(vietQrVnd) : '—'}</span>
-            <span>Tiền mặt {showMethod ? `${cashPct}%` : sources ? formatSignedVnd(cashVnd) : '—'}</span>
-          </div>
-          <div className="mt-1.5 flex h-[6px] w-full overflow-hidden rounded-full bg-white/[0.06]">
-            {showMethod ? (
-              <>
-                <div
-                  className="h-full bg-brand-orange transition-all duration-500"
-                  style={{ width: `${vietQrPct}%` }}
+    <SurfaceCard className="h-full">
+      <h2 className="text-section-heading font-semibold text-text-primary">Nguồn doanh thu thuần</h2>
+      {revenue && <p className="mt-1 text-sm text-text-secondary">Tổng thuần <strong className="tabular-nums text-text-primary">{formatSignedVnd(revenue.netRevenueVnd)}</strong></p>}
+      {groups ? groups.map(({ label, rows }) => (
+        <div key={label} className="mt-4 border-t border-border-divider pt-3">
+          <h3 className="mb-1 text-xs font-semibold text-text-muted">{label}</h3>
+          <div role="img" aria-label={`${label}: ${rows.map(({ name, value }) => `${name} ${formatSignedVnd(value)}`).join(', ')}`}
+            className="h-[170px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={rows} margin={{ top: 26, right: 8, left: 8, bottom: 0 }}>
+                <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#d4d4d8', fontSize: 12 }} />
+                <YAxis hide domain={domain} />
+                {domain[0] < 0 && <ReferenceLine y={0} stroke="rgba(255,255,255,0.25)" />}
+                <Tooltip
+                  cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null
+                    const row = payload[0].payload as (typeof rows)[number]
+                    return (
+                      <div className="rounded-[6px] border border-white/[0.12] bg-[#111116]/95 px-3.5 py-2.5 font-sans text-[12px] shadow-2xl">
+                        <p className="font-semibold text-text-primary">{row.name}</p>
+                        <p className="mt-1 tabular-nums text-text-secondary">{formatSignedVnd(row.value)}</p>
+                      </div>
+                    )
+                  }}
                 />
-                <div
-                  className="h-full bg-zinc-400 transition-all duration-500"
-                  style={{ width: `${cashPct}%` }}
-                />
-              </>
-            ) : null}
+                <Bar dataKey="value" maxBarSize={72} radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                  {rows.map((row) => <Cell key={row.name} fill={row.value < 0 ? '#f04747' : '#ff7a00'} />)}
+                  <LabelList
+                    dataKey="value"
+                    content={(props) => {
+                      const { x, y, width, height, value } = props as { x: number; y: number; width: number; height: number; value: number }
+                      const negative = value < 0
+                      const top = Math.min(y, y + height)
+                      const bottom = Math.max(y, y + height)
+                      return (
+                        <text x={x + width / 2} y={negative ? bottom + 16 : top - 8} textAnchor="middle"
+                          className="fill-text-primary text-[12px] font-semibold tabular-nums">
+                          {formatSignedVnd(value)}
+                        </text>
+                      )
+                    }}
+                  />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
-      </div>
-    </section>
+      )) : <p className="mt-4 text-sm text-text-muted">Chưa có dữ liệu theo nguồn thu.</p>}
+    </SurfaceCard>
   )
 }
 
@@ -446,7 +386,7 @@ export function ClassOccupancyChart({
   return (
     <section className="flex min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-[14px]">
-        <h2 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+        <h2 className="text-section-heading font-semibold text-text-primary">
           Sĩ số từng lớp
         </h2>
         <button

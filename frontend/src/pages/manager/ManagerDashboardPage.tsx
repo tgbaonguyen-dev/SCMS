@@ -19,7 +19,7 @@ import {
 } from '@/features/reporting/api/managerApi'
 import {
   RevenueActivityChart,
-  RevenueMixDonut,
+  RevenueComparison,
 } from '@/features/reporting/components/ManagerAnalyticsCharts'
 import type {
   ManagerDashboardDto,
@@ -27,6 +27,8 @@ import type {
   RevenueReportDto,
 } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
+import { SurfaceCard } from '@/components/ui/SurfaceCard'
+import { lastPage } from '@/features/management/managementQuery'
 import { ManagementPagination, ManagementTable, ManagementTableState } from '@/components/management/ManagementTable'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
@@ -58,6 +60,7 @@ function MembershipList({ onNavigate, onLoggedOut, view }: ManagerDashboardPageP
   const load = useCallback((signal: AbortSignal) => getDashboardMembershipsApi(view, page, signal), [view, page])
   const { resource, retry } = useManagementQuery(load)
   const data = resource.status === 'ready' ? resource.data : undefined
+  if (data && page > lastPage(data.totalCount, data.pageSize)) setPage(lastPage(data.totalCount, data.pageSize))
   const headers = ['Mã thành viên', 'Học viên', 'Gói thành viên', 'Ngày bắt đầu', 'Ngày hết hạn']
   if (purchased) headers.push('Ngày mua', 'Trạng thái')
 
@@ -73,7 +76,7 @@ function MembershipList({ onNavigate, onLoggedOut, view }: ManagerDashboardPageP
         label={`Danh sách ${title.toLowerCase()}`}
         headers={headers}
         busy={resource.status === 'loading'}
-        footer={<ManagementPagination page={data?.page ?? page} totalCount={data?.totalCount} onPage={setPage} />}
+        footer={<ManagementPagination page={data?.page ?? page} pageSize={data?.pageSize} totalCount={data?.totalCount} onPage={setPage} />}
       >
         {data?.items.length ? data.items.map(item => (
           <tr key={item.id} className={managementRow}>
@@ -181,9 +184,20 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
           <InlineBanner variant="error" title="Không tải được sĩ số" description={errorMsg}
             actionLabel="Thử lại" onAction={() => void loadAll()} />
         ) : rows.length ? (
-          <PaginatedRows rows={rows}>
+          <PaginatedRows rows={rows}
+            searchText={(item) => item.name} searchLabel="Tìm lớp đang mở"
+            sorts={[
+              { key: 'default', label: 'Thứ tự mặc định', compare: () => 0 },
+              { key: 'name', label: 'Lớp A → Z', compare: (a, b) => a.name.localeCompare(b.name, 'vi') },
+              { key: 'name-desc', label: 'Lớp Z → A', compare: (a, b) => b.name.localeCompare(a.name, 'vi') },
+              { key: 'fill-desc', label: 'Lấp đầy: cao → thấp', compare: (a, b) => b.enrolledCount / b.capacity - a.enrolledCount / a.capacity },
+              { key: 'fill-asc', label: 'Lấp đầy: thấp → cao', compare: (a, b) => a.enrolledCount / a.capacity - b.enrolledCount / b.capacity },
+            ]} sortInHeaders>
             {visible => (
-              <ManagementTable label="Sĩ số các lớp đang mở" headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa · Lấp đầy']}>
+              <ManagementTable label="Sĩ số các lớp đang mở" columnSorts={{
+                'Lớp học': { asc: 'name', desc: 'name-desc' },
+                'Sĩ số / Sức chứa · Lấp đầy': { asc: 'fill-asc', desc: 'fill-desc', first: 'desc' },
+              }} headers={['Lớp học', 'Trạng thái', 'Sĩ số / Sức chứa · Lấp đầy']}>
                 {visible.map(item => (
                   <tr key={item.id} className={managementRow}>
                     <td className={managementCell}>
@@ -231,6 +245,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 aria-pressed={rangeDays === days}
                 onClick={() => {
                   if (days !== rangeDays) {
+                    setIsLoading(true)
                     setRevenueReport(null)
                     setMembersReport(null)
                     setRangeDays(days)
@@ -238,7 +253,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 }}
                 className={`cursor-pointer rounded-[3px] px-2.5 py-1.5 font-sans text-[12px] font-semibold transition-colors ${
                   rangeDays === days
-                    ? 'bg-brand-orange text-[#09090b]'
+                    ? 'bg-brand-orange text-text-inverse'
                     : 'text-text-muted hover:text-text-primary'
                 }`}
               >
@@ -258,7 +273,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
         </div>
       }
     >
-      <div className="flex flex-col gap-[20px]">
+      <div className="flex flex-col gap-6">
         {errorMsg && (
           <InlineBanner variant="error" title="Không thể tải dashboard" description={errorMsg} />
         )}
@@ -267,7 +282,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
           <InlineBanner variant="error" title="Không thể tải doanh thu" description="Chưa có số liệu cho kỳ đã chọn. Vui lòng thử lại sau." />
         )}
         {isLoading && !dashboard ? (
-          <div className="flex flex-col gap-[20px]">
+          <div className="flex flex-col gap-6">
             <KpiGridSkeleton count={4} />
             <TableCardSkeleton columns={5} rows={4} label="Đang tải dữ liệu biểu đồ..." />
           </div>
@@ -276,10 +291,9 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="flex flex-col gap-[20px]"
+            className="flex flex-col gap-6"
           >
-            {/* Unified Telemetry Strip — clean hairline cells, zero AI-slop rainbow cards */}
-            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
+            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-xl border border-border-default bg-bg-card md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
               <button
                 type="button"
                 onClick={() => onNavigate(`${ROUTES.MANAGER.REPORTS}?tab=revenue&range=${rangeDays}d`)}
@@ -288,7 +302,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Doanh thu thuần ({rangeDays} ngày)
                 </span>
-                <span className="font-display text-[28px] font-bold leading-tight tabular-nums text-text-primary">
+                <span className="text-kpi font-bold tabular-nums text-text-primary">
                   {revenueReport ? formatSignedVnd(revenueReport.netRevenueVnd) : '—'}
                 </span>
                 <span className="pt-1 font-sans text-xs text-text-muted">
@@ -308,7 +322,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                   Gói đang hoạt động
                 </button>
                 <div className="flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                  <span className="text-kpi font-bold tabular-nums text-text-primary">
                     {dashboard ? <AnimatedNumber value={dashboard.activeMemberships} /> : '—'}
                   </span>
                   {dashboard && dashboard.membershipsPurchasedThisMonth > 0 && (
@@ -332,7 +346,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                   Sĩ số các lớp
                 </span>
                 <span className="flex items-baseline gap-2.5">
-                  <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                  <span className="text-kpi font-bold tabular-nums text-text-primary">
                     {dashboard ? (
                       <AnimatedNumber value={dashboard.avgClassFillRatePct} decimals={1} suffix="%" />
                     ) : (
@@ -353,7 +367,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Điểm danh (30 ngày)
                 </span>
-                <span className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <span className="text-kpi font-bold tabular-nums text-text-primary">
                   {dashboard ? (
                     <AnimatedNumber
                       value={dashboard.avgAttendanceRate30DaysPct}
@@ -367,8 +381,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
               </button>
             </section>
 
-            {/* Primary Analytics Grid: 8 cols Time-Series + 4 cols Revenue Mix Donut */}
-            <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-12">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
               <div className="min-w-0 xl:col-span-8">
                 <RevenueActivityChart
                   fromDate={fromDate}
@@ -380,16 +393,13 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 />
               </div>
               <div className="min-w-0 xl:col-span-4">
-                <RevenueMixDonut revenue={revenueReport} />
+                <RevenueComparison revenue={revenueReport} />
               </div>
             </div>
 
-            <section
-              aria-labelledby="occupancy-heading"
-              className="min-w-0 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md"
-            >
+            <SurfaceCard aria-labelledby="occupancy-heading">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-[14px]">
-                <h2 id="occupancy-heading" className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                <h2 id="occupancy-heading" className="text-section-heading font-semibold text-text-primary">
                   Sĩ số từng lớp
                 </h2>
                 <button type="button" onClick={openOccupancy} className="cursor-pointer text-xs font-semibold text-brand-orange hover:underline">
@@ -397,8 +407,8 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                 </button>
               </div>
               {dashboard?.classOccupancy?.length ? (
-                <ul className="mt-2 max-h-80 overflow-y-auto">
-                  {dashboard.classOccupancy.map(item => {
+                <ul className="mt-2 divide-y divide-border-divider">
+                  {dashboard.classOccupancy.slice(0, 5).map(item => {
                     const ratio = item.enrolledCount / item.capacity
                     return (
                       <li key={item.id}>
@@ -429,7 +439,7 @@ function Dashboard({ onNavigate, onLoggedOut, showOccupancy }: ManagerDashboardP
                   {dashboard ? 'Chưa có lớp mở đăng ký hoặc đang diễn ra.' : 'Không tải được sĩ số.'}
                 </p>
               )}
-            </section>
+            </SurfaceCard>
           </motion.div>
         )}
       </div>

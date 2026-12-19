@@ -1,3 +1,4 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
@@ -16,6 +17,7 @@ import {
   markNotificationReadApi,
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
+import { resolveNotificationTarget } from '@/features/notifications/notificationTarget'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { InternalPortalLayout } from '@/layouts/DashboardLayout/InternalPortalLayout'
@@ -199,16 +201,17 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
     }
   }
 
+  const openTarget = (item: NotificationItemDto) =>
+    session?.user ? resolveNotificationTarget(item, session.user.role) : undefined
+
   const handleItemOpen = async (item: NotificationItemDto) => {
     if (!item.isRead) {
       await handleMarkRead(item)
     }
-    if (item.link && item.link.startsWith('/')) {
-      onNavigate(item.link)
-    }
+    const target = openTarget(item)
+    if (target) onNavigate(target)
   }
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
 
   const pageBody: ReactNode = (
     <motion.div
@@ -301,7 +304,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                   onClick={() => {
                     void handleItemOpen(item)
                   }}
-                  className={`flex cursor-pointer flex-col justify-between gap-[12px] rounded-[4px] px-[14px] py-[16px] transition-colors sm:flex-row sm:items-center ${
+                  className={`flex ${openTarget(item) || !item.isRead ? 'cursor-pointer' : 'cursor-default'} flex-col justify-between gap-[12px] rounded-[4px] px-[14px] py-[16px] transition-colors sm:flex-row sm:items-center ${
                     item.isRead
                       ? 'hover:bg-white/[0.03]'
                       : 'bg-[rgba(255,122,0,0.08)] hover:bg-[rgba(255,122,0,0.12)]'
@@ -349,7 +352,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
                         Đánh dấu đã đọc
                       </Button>
                     )}
-                    {item.link && item.link.startsWith('/') && (
+                    {openTarget(item) && (
                       <Button
                         type="button"
                         variant="primary"
@@ -369,26 +372,8 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
           )}
 
           {totalCount > 0 && (
-            <div className="mt-[16px] flex items-center justify-end gap-[10px] border-t border-border-subtle/60 pt-[12px]">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </Button>
-              <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-secondary">
-                Trang {page} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </Button>
+            <div className="mt-[16px] overflow-hidden rounded-xl border border-border-default">
+              <ManagementPagination page={page} pageSize={MANAGEMENT_PAGE_SIZE} totalCount={totalCount} onPage={setPage} />
             </div>
           )}
         </section>
@@ -429,7 +414,7 @@ export function NotificationsPage({ onNavigate, onLoggedOut }: NotificationsPage
       notifications={<NotificationBellDropdown onNavigate={onNavigate} />}
     >
       <div className="mb-4 flex flex-col gap-3.5">
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+        <h1 className="font-sans text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
           Thông Báo Của Tôi
         </h1>
         <PremiumDivider />

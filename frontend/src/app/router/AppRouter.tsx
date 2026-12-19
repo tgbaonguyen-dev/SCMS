@@ -33,13 +33,11 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 )
-const CoachAiRecommendationPage = lazy(() =>
-  import('@/pages/coach/CoachAiRecommendationPage').then((m) => ({
-    default: m.CoachAiRecommendationPage,
-  })),
-)
 const CoachClassDetailPage = lazy(() =>
   import('@/pages/coach/CoachClassDetailPage').then((m) => ({ default: m.CoachClassDetailPage })),
+)
+const CoachSupportTicketsPage = lazy(() =>
+  import('@/pages/coach/CoachSupportTicketsPage').then((m) => ({ default: m.CoachSupportTicketsPage })),
 )
 const CoachClassesPage = lazy(() =>
   import('@/pages/coach/CoachClassesPage').then((m) => ({ default: m.CoachClassesPage })),
@@ -154,6 +152,9 @@ const MyMembershipsPage = lazy(() =>
 )
 const MyReceiptsPage = lazy(() =>
   import('@/pages/member/MyReceiptsPage').then((m) => ({ default: m.MyReceiptsPage })),
+)
+const MyPendingOrdersPage = lazy(() =>
+  import('@/pages/member/MyPendingOrdersPage').then((m) => ({ default: m.MyPendingOrdersPage })),
 )
 const MySchedulePage = lazy(() =>
   import('@/pages/member/MySchedulePage').then((m) => ({ default: m.MySchedulePage })),
@@ -328,6 +329,7 @@ export function AppRouter() {
       [ROUTES.MEMBER.MY_CLASSES]: 'Kinetra — Lớp của tôi & Tiến độ | SCMS',
       [ROUTES.MEMBER.HEALTH]: 'Kinetra — Sức khỏe & Chỉ số cơ thể | SCMS',
       [ROUTES.MEMBER.CANCELLED_CHOICE]: 'Kinetra — Chọn phương án lớp bị hủy | SCMS',
+      [ROUTES.MEMBER.PENDING_ORDERS]: 'Kinetra — Đơn chờ thanh toán | SCMS',
       [ROUTES.MEMBER.RECEIPTS]: 'Kinetra — Biên nhận của tôi | SCMS',
       [ROUTES.MEMBER.TRANSACTIONS]: 'Kinetra — Lịch sử giao dịch | SCMS',
       [ROUTES.SHARED.NOTIFICATIONS]: 'Kinetra — Thông báo của tôi | SCMS',
@@ -340,7 +342,6 @@ export function AppRouter() {
       [ROUTES.COACH.SESSIONS]: 'Kinetra — Điểm danh, Kết quả & BTVN | SCMS',
       [ROUTES.COACH.PLANS]: 'Kinetra — Kế hoạch tập luyện | SCMS',
       [ROUTES.COACH.MEMBER_PROFILE]: 'Kinetra — Hồ sơ học viên | SCMS',
-      [ROUTES.COACH.AI_RECOMMENDATIONS]: 'Kinetra — Gợi ý bài tập AI | SCMS',
       [ROUTES.RECEPTION.SUPPORT]: 'Kinetra — Hàng đợi phiếu hỗ trợ | SCMS',
       [ROUTES.RECEPTION.HOME]: 'Kinetra — Cổng Lễ tân | SCMS',
       [ROUTES.RECEPTION.COUNTER]: routeState.register === '1' ? 'Kinetra — Đăng ký học viên mới | SCMS' : 'Kinetra — Tìm học viên | SCMS',
@@ -368,6 +369,7 @@ export function AppRouter() {
       [ROUTES.MANAGER.REPORTS]: 'Kinetra — Báo cáo Quản lý | SCMS',
       [ROUTES.RECEPTION.REPORTS]: 'Kinetra — Báo cáo Lễ tân | SCMS',
       [ROUTES.COACH.REPORTS]: 'Kinetra — Báo cáo lớp của tôi | SCMS',
+      [ROUTES.COACH.SUPPORT]: 'Kinetra — Phiếu đã gửi | SCMS',
       [ROUTES.MANAGER.AUDIT_LOGS]: 'Kinetra — Nhật ký thao tác | SCMS',
       [ROUTES.MANAGER.SETTINGS]: 'Kinetra — Cấu hình hệ thống | SCMS',
     }
@@ -607,14 +609,17 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
+      // Older links opened the pending orders as a tab of the schedule.
+      if (routeState.tab === 'pending') {
+        return <MyPendingOrdersPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      }
       return (
         <MySchedulePage
           initialClassId={routeState.classId}
           initialTab={
             routeState.tab === 'day' ||
             routeState.tab === 'month' ||
-            routeState.tab === 'list' ||
-            routeState.tab === 'pending'
+            routeState.tab === 'list'
               ? routeState.tab
               : 'week'
           }
@@ -622,6 +627,12 @@ export function AppRouter() {
           onLoggedOut={handleLoggedOut}
         />
       )
+
+    case ROUTES.MEMBER.PENDING_ORDERS:
+      if (!isAuthenticated) {
+        return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
+      }
+      return <MyPendingOrdersPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.RECEIPTS:
       if (!isAuthenticated) {
@@ -643,7 +654,7 @@ export function AppRouter() {
       if (!isAuthenticated) {
         return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       }
-      return <MySupportTicketsPage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
+      return <MySupportTicketsPage key={currentUrl} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
 
     case ROUTES.MEMBER.HOME:
       if (!isAuthenticated) {
@@ -709,25 +720,27 @@ export function AppRouter() {
     case ROUTES.RECEPTION.CASH_SUMMARY:
     case ROUTES.RECEPTION.REPORTS:
     case ROUTES.COACH.REPORTS:
+    case ROUTES.COACH.SUPPORT:
     case ROUTES.COACH.HOME:
     case '/coach/schedule':
     case ROUTES.COACH.CLASSES:
     case ROUTES.COACH.SESSIONS:
     case ROUTES.COACH.PLANS:
     case ROUTES.COACH.MEMBER_PROFILE:
-    case ROUTES.COACH.AI_RECOMMENDATIONS:
     case ROUTES.MANAGER.HOME: {
       const staffRoute = internalRoutes.find((route) => route.path === routePath)
       if (!staffRoute) return <ErrorPage status={404} onNavigate={navigate} />
       if (!session) return <LoginPage returnTo={currentUrl} onNavigate={navigate} onResumeSession={resumeExpiredSession} />
       const Page = managementPages[pathname as keyof typeof managementPages]
-      let content = Page ? <Page /> : (
-        <h1 className="font-display text-[28px] font-bold leading-tight sm:text-[36px]">
+      let content = Page ? <Page key={currentUrl} /> : (
+        <h1 className="font-sans text-[28px] font-bold leading-tight sm:text-[36px]">
           Xin chào, {session.user.fullName}
         </h1>
       )
       if (pathname === ROUTES.COACH.HOME) {
         content = <CoachHomePage coachName={session.user.fullName} onNavigate={navigate} />
+      } else if (pathname === ROUTES.COACH.SUPPORT) {
+        content = <CoachSupportTicketsPage key={currentUrl} onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === '/coach/schedule') {
         content = <CoachSchedulePage onNavigate={navigate} onLoggedOut={handleLoggedOut} />
       } else if (pathname === ROUTES.COACH.CLASSES) {
@@ -780,7 +793,6 @@ export function AppRouter() {
         content = (
           <CoachTrainingPlansPage
             initialClassId={routeState.classId}
-            highlightPlanId={routeState.highlightPlanId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />
@@ -790,14 +802,6 @@ export function AppRouter() {
           <CoachMemberProfilePage
             initialClassId={routeState.classId}
             initialMemberId={routeState.memberId}
-            onNavigate={navigate}
-            onLoggedOut={handleLoggedOut}
-          />
-        )
-      } else if (pathname === ROUTES.COACH.AI_RECOMMENDATIONS) {
-        content = (
-          <CoachAiRecommendationPage
-            initialClassId={routeState.classId}
             onNavigate={navigate}
             onLoggedOut={handleLoggedOut}
           />

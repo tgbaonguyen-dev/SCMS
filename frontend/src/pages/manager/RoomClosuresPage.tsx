@@ -1,9 +1,14 @@
+import { TimeField } from '@/components/ui/TimeField'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { StatusFilter } from '@/components/management/StatusFilter'
+import { normalizeTimeInput } from '@/utils/date'
 import { planComplete } from '@/features/catalog/schemas/closurePlan'
+import { useClosureChecks } from '@/features/catalog/hooks/useClosureChecks'
 import { ClosurePlan } from '@/features/catalog/components/ClosurePlan'
 import type { SessionAction } from '@/features/catalog/types/closure.types'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Eye, Pencil, X } from 'lucide-react'
+import { StatusBadge } from '@/components/domain/StatusBadge'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -48,19 +53,72 @@ import type {
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { useToast } from '@/hooks/useToast'
 import { ApiError } from '@/lib/http/httpClient'
-import { formatDateTimeVn, formatDateVn, formatTimeVn, todayIsoVn } from '@/utils/date'
+import { formatDateTimeVn, todayIsoVn } from '@/utils/date'
 import { CLOSURE_STATUS_META, CLOSURE_TYPE_META, getEnumMeta } from '@/utils/enumLabels'
 import { Select } from '@/components/ui/Select'
+import { CatalogFilterBar } from '@/features/catalog/components/CatalogControls'
+import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
+import { dateSort, numberSort, textSort } from '@/features/catalog/sorting'
 import { DatePicker } from '@/components/ui/DatePicker'
 
+const fetchClosures = (
+  query: { roomId: string; fromDate: string; toDate: string; status: string; closureType: string; impact: string; page: number; pageSize: number },
+  signal: AbortSignal,
+) => listRoomClosures({
+  roomId: query.roomId ? Number(query.roomId) : undefined,
+  fromDate: query.fromDate || undefined,
+  toDate: query.toDate || undefined,
+  page: query.page,
+  pageSize: query.pageSize,
+}, signal)
+
+/** Locking now, then scheduled, then ended, then cancelled. */
+function closureRank(closure: RoomClosureDto): number {
+  if (closure.status !== 'ACTIVE') return 3
+  const now = Date.now()
+  if (now < Date.parse(closure.startsAt)) return 1
+  return now < Date.parse(closure.endsAt) ? 0 : 2
+}
+
+const CLOSURE_LOCAL = {
+  clientKeys: ['status', 'closureType', 'impact'],
+  matches: (closure: RoomClosureDto, filters: Record<string, string>) =>
+    (!filters.status || String(closureRank(closure)) === filters.status)
+    && (!filters.closureType || closure.closureType === filters.closureType)
+    && (!filters.impact || (filters.impact === 'PENDING') === (closure.status === 'ACTIVE' && closure.pendingAffectedSessionCount > 0)),
+  searchText: (closure: RoomClosureDto) =>
+    `${closure.roomName} ${getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType).label} ${closure.reason ?? ''}`,
+  sorts: [
+    dateSort<RoomClosureDto>('start-newest', 'Bắt đầu: mới nhất', (closure) => closure.startsAt, 'desc'),
+    dateSort<RoomClosureDto>('start-oldest', 'Bắt đầu: sớm nhất', (closure) => closure.startsAt, 'asc'),
+    dateSort<RoomClosureDto>('end-oldest', 'Kết thúc: sớm nhất', (closure) => closure.endsAt, 'asc'),
+    dateSort<RoomClosureDto>('end-newest', 'Kết thúc: muộn nhất', (closure) => closure.endsAt, 'desc'),
+    textSort<RoomClosureDto>('type-asc', 'Loại khóa A → Z', (closure) => getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType).label),
+    textSort<RoomClosureDto>('type-desc', 'Loại khóa Z → A', (closure) => getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType).label, 'desc'),
+    textSort<RoomClosureDto>('room-asc', 'Phòng A → Z', (closure) => closure.roomName),
+    textSort<RoomClosureDto>('room-desc', 'Phòng Z → A', (closure) => closure.roomName, 'desc'),
+    numberSort<RoomClosureDto>('affected-desc', 'Nhiều buổi bị ảnh hưởng nhất', (closure) => closure.pendingAffectedSessionCount, 'desc'),
+    numberSort<RoomClosureDto>('affected-asc', 'Ít buổi bị ảnh hưởng nhất', (closure) => closure.pendingAffectedSessionCount),
+  ],
+  columnSorts: {
+    Phòng: { asc: 'room-asc', desc: 'room-desc' },
+    'Loại khóa': { asc: 'type-asc', desc: 'type-desc' },
+    'Bắt đầu': { asc: 'start-oldest', desc: 'start-newest', first: 'desc' as const },
+    'Kết thúc': { asc: 'end-oldest', desc: 'end-newest' },
+    'Buổi bị ảnh hưởng': { asc: 'affected-asc', desc: 'affected-desc', first: 'desc' as const },
+  },
+}
+
 const columns = [
-  'Phòng & loại khóa',
-  'Khoảng thời gian',
-  'Ghi chú',
+  'Phòng',
+  // The type is also a filter and shows in the detail dialog, so it gives way first on narrower screens.
+  { label: 'Loại khóa', className: 'hidden 2xl:table-cell' },
+  'Bắt đầu',
+  'Kết thúc',
   'Buổi bị ảnh hưởng',
   'Trạng thái',
-  'Thao tác',
-]
+  { label: 'Thao tác', align: 'right' },
+] as const
 
 function RoomClosureFormDialog({
   closure,
@@ -94,6 +152,7 @@ function RoomClosureFormDialog({
   const [validationError, setValidationError] = useState('')
   const [actions, setActions] = useState<SessionAction[]>([])
   const [previewSessions, setPreviewSessions] = useState<AffectedSessionDto[] | null>(null)
+  const checks = useClosureChecks(previewSessions, actions)
   const [previewing, setPreviewing] = useState(false)
   const [previewError, setPreviewError] = useState('')
   const { pending, error, run } = useCatalogMutation()
@@ -107,18 +166,20 @@ function RoomClosureFormDialog({
       setValidationError('Vui lòng chọn phòng tập.')
       return null
     }
-    if (!startDate || !startTime || !endDate || !endTime) {
-      setValidationError('Vui lòng chọn đầy đủ thời điểm bắt đầu và kết thúc.')
+    const starts = normalizeTimeInput(startTime)
+    const ends = normalizeTimeInput(endTime)
+    if ((!startNow && (!startDate || !starts)) || !endDate || !ends) {
+      setValidationError('Chọn ngày và nhập giờ hợp lệ từ 00:00 đến 23:59.')
       return null
     }
-    const unchanged = closure && startDate === initialStart.date && startTime === initialStart.time
+    const unchanged = closure && startDate === initialStart.date && starts === initialStart.time
     const startsAt = startNow ? new Date().toISOString()
-      : unchanged ? closure.startsAt : vnDateTimeToIso(startDate, startTime)
+      : unchanged ? closure.startsAt : vnDateTimeToIso(startDate, starts ?? '')
     if (!unchanged && !startNow && Date.parse(startsAt) < Date.now()) {
       setValidationError('Chọn thời điểm trong tương lai hoặc Bắt đầu ngay.')
       return null
     }
-    const endsAt = vnDateTimeToIso(endDate, endTime)
+    const endsAt = vnDateTimeToIso(endDate, ends)
     if (Date.parse(endsAt) <= Date.parse(startsAt)) {
       setValidationError('Thời điểm kết thúc phải sau thời điểm bắt đầu.')
       return null
@@ -161,7 +222,7 @@ function RoomClosureFormDialog({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!planComplete(previewSessions, actions, 'room')) return
+    if (!planComplete(previewSessions, actions, 'room', checks)) return
     const range = validateRange()
     if (!range) return
     void run(async () => {
@@ -192,6 +253,7 @@ function RoomClosureFormDialog({
 
   return (
     <ManagementDialog
+      size="wide"
       title={closure ? 'Sửa lịch khóa phòng' : 'Tạo lịch khóa phòng'}
       onClose={close}
     >
@@ -258,15 +320,15 @@ function RoomClosureFormDialog({
             )}
           </CatalogField>
 
-          <CatalogField label="Giờ bắt đầu (24h)" required>
+          <CatalogField label="Giờ bắt đầu" required>
             {(field) => (
-              <input
+              <TimeField
                 {...field}
-                type="time"
+                required
                 value={startTime}
                 disabled={pending || previewing || startNow}
-                onChange={(e) => {
-                  setStartTime(e.target.value)
+                onValueChange={(value) => {
+                  setStartTime(value)
                   setPreviewSessions(null)
                 }}
               />
@@ -288,15 +350,15 @@ function RoomClosureFormDialog({
             )}
           </CatalogField>
 
-          <CatalogField label="Giờ kết thúc (24h)" required>
+          <CatalogField label="Giờ kết thúc" required>
             {(field) => (
-              <input
+              <TimeField
                 {...field}
-                type="time"
+                required
                 value={endTime}
                 disabled={pending || previewing}
-                onChange={(e) => {
-                  setEndTime(e.target.value)
+                onValueChange={(value) => {
+                  setEndTime(value)
                   setPreviewSessions(null)
                 }}
               />
@@ -322,9 +384,16 @@ function RoomClosureFormDialog({
         {/* Step 1: Preview conflicting sessions before saving */}
         <div className="flex flex-col gap-2 rounded-[8px] border border-white/[0.08] bg-white/[0.03] p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-text-primary">
-              Bước 1 · Kiểm tra buổi học trùng lịch
-            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-text-primary">Kiểm tra buổi học bị ảnh hưởng</p>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                {previewSessions === null
+                  ? 'Bấm “Xem trước buổi trùng” để biết những buổi học rơi vào thời gian khóa phòng. Bạn cần xem trước rồi mới lưu được.'
+                  : previewSessions.length === 0
+                    ? 'Không có buổi học nào trùng. Bạn có thể lưu lịch khóa phòng.'
+                    : 'Chọn cách xử lý cho từng buổi trùng bên dưới, rồi lưu.'}
+              </p>
+            </div>
             <Button
               type="button"
               variant="secondary"
@@ -341,8 +410,12 @@ function RoomClosureFormDialog({
               {previewError}
             </p>
           )}
-          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions}
-            blocked={{start:startNow ? 0 : Date.parse(vnDateTimeToIso(startDate,startTime)), end:Date.parse(vnDateTimeToIso(endDate,endTime)), roomId:Number(roomId)}}
+          {previewSessions && <ClosurePlan sessions={previewSessions} rooms={rooms} actions={actions} onChange={setActions} checks={checks}
+            blocked={{
+              start: startNow ? 0 : Date.parse(vnDateTimeToIso(startDate, normalizeTimeInput(startTime) ?? '')),
+              end: Date.parse(vnDateTimeToIso(endDate, normalizeTimeInput(endTime) ?? '')),
+              roomId: Number(roomId),
+            }}
             onStartAfter={endsAt => {
               const next = splitIsoToVnDateTime(endsAt)
               setStartNow(false)
@@ -355,12 +428,54 @@ function RoomClosureFormDialog({
 
         <CatalogFormActions
           pending={pending}
-          blocked={previewing || !planComplete(previewSessions, actions, 'room')}
+          blocked={previewing || !planComplete(previewSessions, actions, 'room', checks)}
           submitLabel={closure ? 'Lưu thay đổi' : 'Lưu lịch khóa phòng'}
           onCancel={close}
         />
       </form>
     </ManagementDialog>
+  )
+}
+
+/** How long a closure lasts, in the largest whole unit that reads naturally. */
+function closureDuration(startsAt: string, endsAt: string) {
+  const minutes = Math.round((Date.parse(endsAt) - Date.parse(startsAt)) / 60_000)
+  if (!Number.isFinite(minutes) || minutes <= 0) return '—'
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const rest = minutes % 60
+  return [days && `${days} ngày`, hours && `${hours} giờ`, rest && `${rest} phút`].filter(Boolean).join(' ')
+}
+
+/** Everything known about one closure, including the reason the table no longer shows. */
+function ClosureSummary({ closure }: { closure: RoomClosureDto }) {
+  const typeMeta = getEnumMeta(CLOSURE_TYPE_META, closure.closureType, closure.closureType)
+  const fields: { label: string, value: ReactNode }[] = [
+    { label: 'Phòng', value: closure.roomName },
+    { label: 'Loại khóa', value: <StatusBadge tone={typeMeta.tone === 'neutral' ? 'muted' : typeMeta.tone}>{typeMeta.label}</StatusBadge> },
+    { label: 'Trạng thái', value: <ClosureStatus closure={closure} /> },
+    { label: 'Bắt đầu', value: formatDateTimeVn(closure.startsAt) },
+    { label: 'Kết thúc', value: formatDateTimeVn(closure.endsAt) },
+    { label: 'Thời lượng', value: closureDuration(closure.startsAt, closure.endsAt) },
+  ]
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-xl border border-border-default bg-bg-card p-4 sm:grid-cols-2 lg:grid-cols-3">
+        {fields.map((field) => (
+          <div key={field.label} className="min-w-0">
+            <dt className="text-xs font-medium text-text-muted">{field.label}</dt>
+            <dd className="mt-0.5 break-words text-sm font-semibold tabular-nums text-text-primary">{field.value}</dd>
+          </div>
+        ))}
+        <div className="min-w-0 border-t border-border-default pt-3 sm:col-span-2 lg:col-span-3">
+          <dt className="text-xs font-medium text-text-muted">Lý do</dt>
+          <dd className="mt-0.5 whitespace-pre-wrap break-words text-sm text-text-primary">
+            {closure.reason?.trim() || <span className="text-text-muted">Không ghi lý do.</span>}
+          </dd>
+        </div>
+      </dl>
+      <p className="text-xs text-text-muted">Tạo lúc {formatDateTimeVn(closure.createdAt)}</p>
+    </div>
   )
 }
 
@@ -389,11 +504,6 @@ function ClosureStatus({ closure }: { closure: RoomClosureDto }) {
 
 export function RoomClosuresPage() {
   const { showToast } = useToast()
-  const [roomFilter, setRoomFilter] = useState<number | undefined>(undefined)
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
-  const [page, setPage] = useState(1)
-
   const [editing, setEditing] = useState<{ open: boolean; closure?: RoomClosureDto }>({
     open: false,
   })
@@ -405,29 +515,9 @@ export function RoomClosuresPage() {
   const roomsQuery = useManagementQuery(loadRooms, { auxiliary: true })
   const rooms = roomsQuery.resource.status === 'ready' ? roomsQuery.resource.data : []
 
-  const loadClosures = useCallback(
-    (signal: AbortSignal) =>
-      listRoomClosures(
-        {
-          roomId: roomFilter,
-          fromDate: fromDate || undefined,
-          toDate: toDate || undefined,
-          page,
-        },
-        signal,
-      ),
-    [fromDate, page, roomFilter, toDate],
-  )
-  const closuresQuery = useManagementQuery(loadClosures)
-  const data = closuresQuery.resource.status === 'ready' ? closuresQuery.resource.data : undefined
-  const isFiltered = Boolean(roomFilter || fromDate || toDate)
-
-  const clearFilters = () => {
-    setRoomFilter(undefined)
-    setFromDate('')
-    setToDate('')
-    setPage(1)
-  }
+  const list = useCatalogList(fetchClosures, { roomId: '', fromDate: '', toDate: '', status: '', closureType: '', impact: '' }, CLOSURE_LOCAL)
+  const data = list.data
+  const { fromDate, toDate } = list.query
 
   const handleSaved = (saved: RoomClosureDto, isEdit: boolean) => {
     setEditing({ open: false })
@@ -436,7 +526,7 @@ export function RoomClosuresPage() {
       variant: 'success',
       title: isEdit ? 'Đã cập nhật lịch khóa phòng' : 'Đã tạo lịch khóa phòng',
     })
-    closuresQuery.retry()
+    list.reload()
     if (saved.pendingAffectedSessionCount > 0) {
       setResolving(saved)
     }
@@ -446,7 +536,7 @@ export function RoomClosuresPage() {
     void write.run(async () => {
       await cancelRoomClosure(closure.id)
       showToast({ variant: 'success', title: 'Đã hủy lịch khóa phòng' })
-      closuresQuery.retry()
+      list.reload()
     })
 
   return (
@@ -458,60 +548,31 @@ export function RoomClosuresPage() {
         }
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <label className="flex flex-col gap-1 text-xs text-text-secondary">
-          <span>Phòng tập</span>
-          <Select
-            aria-label="Lọc theo phòng tập"
-            className={managementControl}
-            value={roomFilter ?? ''}
-            onChange={(e) => {
-              setRoomFilter(e.target.value ? Number(e.target.value) : undefined)
-              setPage(1)
-            }}
-          >
-            <option value="">Tất cả phòng</option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs text-text-secondary">
-          <span>Từ ngày</span>
-          <DatePicker
-            aria-label="Từ ngày"
-            className={managementControl}
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value)
-              setPage(1)
-            }}
-          />
-        </label>
-
-        <label className="flex flex-col gap-1 text-xs text-text-secondary">
-          <span>Đến ngày</span>
-          <DatePicker
-            aria-label="Đến ngày"
-            min={fromDate || undefined}
-            className={managementControl}
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value)
-              setPage(1)
-            }}
-          />
-        </label>
-
-        {isFiltered && (
-          <Button variant="ghost" onClick={clearFilters}>
-            Xóa bộ lọc
-          </Button>
-        )}
-      </div>
+      <CatalogFilterBar label="Tìm lịch khóa phòng" placeholder="Tìm theo phòng, loại khóa hoặc lý do…"
+        searchText={list.searchText} onSearchText={list.setSearchText} onSubmit={list.submitSearch}
+        onClear={list.clear} isFiltered={list.isFiltered} resultCount={list.data?.totalCount} sort={list.toolbarSort} instant>
+        <ToolbarField label="Phòng">
+<Select aria-label="Lọc theo phòng tập" value={list.query.roomId}
+          onChange={(event) => list.setFilter({ roomId: event.target.value })}>
+          <option value="">Tất cả phòng</option>
+          {rooms.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+        </Select>
+</ToolbarField>
+<StatusFilter label="Loại khóa" title="Loại khóa" value={list.query.closureType} onChange={(closureType) => list.setFilter({ closureType })}
+          options={Object.entries(CLOSURE_TYPE_META).map(([value, meta]) => ({ value, label: meta.label }))} />
+<StatusFilter label="Buổi bị ảnh hưởng" title="Buổi bị ảnh hưởng" value={list.query.impact} onChange={(impact) => list.setFilter({ impact })}
+          options={[{ value: 'PENDING', label: 'Cần xử lý' }, { value: 'NONE', label: 'Không có buổi trùng' }]} />
+<StatusFilter label="Trạng thái lịch khóa" value={list.query.status} onChange={(status) => list.setFilter({ status })}
+            options={[{ value: '0', label: 'Đang khóa' }, { value: '1', label: 'Đã lên lịch' }, { value: '2', label: 'Đã kết thúc' }, { value: '3', label: 'Đã hủy' }]} />
+        <ToolbarField label="Từ ngày">
+<DatePicker aria-label="Từ ngày" className={managementControl} value={fromDate}
+          onChange={(event) => list.setFilter({ fromDate: event.target.value })} />
+</ToolbarField>
+        <ToolbarField label="Đến ngày">
+<DatePicker aria-label="Đến ngày" min={fromDate || undefined} className={managementControl} value={toDate}
+          onChange={(event) => list.setFilter({ toDate: event.target.value })} />
+</ToolbarField>
+      </CatalogFilterBar>
 
       {roomsQuery.resource.status === 'error' && (
         <InlineBanner
@@ -526,12 +587,13 @@ export function RoomClosuresPage() {
       <CatalogWriteError message={write.error} />
 
       <ManagementTable
-        label="Danh sách lịch khóa phòng"
-        headers={columns}
-        busy={closuresQuery.resource.status === 'loading'}
-        footer={(page > 1 || (data && data.totalCount > MANAGEMENT_PAGE_SIZE)) && (
-          <ManagementPagination page={page} totalCount={data?.totalCount} onPage={setPage} />
-        )}
+        label="Danh sách lịch khóa phòng" stickyActions
+        headers={columns} columnSorts={list.columnSorts} sort={list.tableSort}
+        busy={list.resource.status === 'loading'}
+        footer={
+          <ManagementPagination page={list.query.page} pageSize={list.query.pageSize} totalCount={data?.totalCount}
+            onPage={list.setPage} onPageSize={list.setPageSize} />
+        }
       >
         {data?.items.length ? (
           data.items.map((closure) => {
@@ -539,19 +601,15 @@ export function RoomClosuresPage() {
             const isActive = closure.status === 'ACTIVE'
             return (
               <tr key={closure.id} className={managementRow}>
-                <td className={`${managementCell} whitespace-nowrap`}>
-                  <span className="block font-semibold text-text-primary">{closure.roomName}</span>
-                  <span className="block text-xs text-text-muted">{typeMeta.label}</span>
+                <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{closure.roomName}</td>
+                <td className={`${managementCell} hidden whitespace-nowrap 2xl:table-cell`}>
+                  <StatusBadge tone={typeMeta.tone === 'neutral' ? 'muted' : typeMeta.tone}>{typeMeta.label}</StatusBadge>
                 </td>
-                <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
-                  {formatDateTimeVn(closure.startsAt)} - {formatDateVn(closure.startsAt) === formatDateVn(closure.endsAt)
-                    ? formatTimeVn(closure.endsAt)
-                    : formatDateTimeVn(closure.endsAt)}
+                <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-primary`}>
+                  {formatDateTimeVn(closure.startsAt)}
                 </td>
-                <td className={`${managementCell} min-w-[200px] max-w-[360px] leading-[1.5]`}>
-                  <span className="line-clamp-2 text-text-secondary">
-                    {closure.reason || '—'}
-                  </span>
+                <td className={`${managementCell} whitespace-nowrap tabular-nums text-text-primary`}>
+                  {formatDateTimeVn(closure.endsAt)}
                 </td>
                 <td className={`${managementCell} whitespace-nowrap`}>
                   {!isActive ? (
@@ -570,23 +628,16 @@ export function RoomClosuresPage() {
                   <ClosureStatus closure={closure} />
                 </td>
                 <td className={`${managementCell} whitespace-nowrap text-right`}>
-                  {isActive && (
-                    <TableActionGroup>
-                      <TableIconAction
-                        label={
-                          closure.pendingAffectedSessionCount > 0
-                            ? `Xử lý buổi (${closure.pendingAffectedSessionCount})`
-                            : 'Buổi ảnh hưởng'
-                        }
-                        aria-label={
-                          closure.pendingAffectedSessionCount > 0
-                            ? `Xử lý buổi (${closure.pendingAffectedSessionCount})`
-                            : 'Buổi ảnh hưởng'
-                        }
-                        tone={closure.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
-                        icon={<Eye className="h-4 w-4" aria-hidden="true" />}
-                        onClick={() => setResolving(closure)}
-                      />
+                  <TableActionGroup>
+                    <TableIconAction
+                      label={`Chi tiết lịch khóa ${closure.roomName}`}
+                      aria-label={`Chi tiết lịch khóa ${closure.roomName}`}
+                      tone={isActive && closure.pendingAffectedSessionCount > 0 ? 'accent' : 'default'}
+                      icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => setResolving(closure)}
+                    />
+                    {isActive && (
+                      <>
                       <TableIconAction
                         label={`Sửa lịch khóa ${closure.roomName}`}
                         aria-label={`Sửa lịch khóa ${closure.roomName}`}
@@ -601,8 +652,9 @@ export function RoomClosuresPage() {
                         icon={<X className="h-4 w-4" aria-hidden="true" />}
                         data-testid={`remove-closure-${closure.id}`} onClick={() => setCancelling(closure)}
                       />
-                    </TableActionGroup>
-                  )}
+                      </>
+                    )}
+                  </TableActionGroup>
                 </td>
               </tr>
             )
@@ -610,15 +662,15 @@ export function RoomClosuresPage() {
         ) : (
           <ManagementTableState
             columns={columns.length}
-            resource={closuresQuery.resource}
+            resource={list.resource}
             unavailable="Danh sách lịch khóa phòng chưa khả dụng."
-            onRetry={closuresQuery.retry}
+            onRetry={list.reload}
             empty={
-              isFiltered
+              list.isFiltered
                 ? 'Không có lịch khóa phòng phù hợp với bộ lọc.'
                 : 'Chưa có lịch khóa phòng nào.'
             }
-            onClear={isFiltered ? clearFilters : undefined}
+            onClear={list.isFiltered ? list.clear : undefined}
           />
         )}
       </ManagementTable>
@@ -637,11 +689,12 @@ export function RoomClosuresPage() {
           kind="room"
           closureId={resolving.id}
           closedRoomId={resolving.roomId}
-          title={`Xử lý buổi bị ảnh hưởng · ${resolving.roomName}`}
-          subtitle={`Khoảng khóa: ${formatDateTimeVn(resolving.startsAt)} – ${formatDateTimeVn(resolving.endsAt)}. Chuyển phòng, đổi giờ hoặc hủy từng buổi trùng lịch.`}
+          title={`Chi tiết lịch khóa · ${resolving.roomName}`}
+          summary={<ClosureSummary closure={resolving} />}
+          queue={resolving.status === 'ACTIVE'}
           rooms={rooms}
           onClose={() => setResolving(null)}
-          onResolved={closuresQuery.retry}
+          onResolved={list.reload}
         />
       )}
 

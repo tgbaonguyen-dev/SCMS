@@ -138,7 +138,7 @@ function RoomForm({ room, onClose, onSaved, onOutdated }: RoomFormProps & {
   }
 
   return (
-    <ManagementDialog title={room ? 'Sửa phòng' : 'Thêm phòng mới'} onClose={close}>
+    <ManagementDialog size="wide" title={room ? 'Sửa phòng' : 'Thêm phòng mới'} onClose={close}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <CatalogWriteError message={error} />
         {stale && <CatalogStaleRecord />}

@@ -1,17 +1,21 @@
 import { PaginatedRows } from '@/components/management/PaginatedRows'
-import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
+import { DEFAULT_PAGE_SIZE, lastPage } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Eye } from 'lucide-react'
-import { InlineBanner } from '@/components/feedback/InlineBanner'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { managementControl } from '@/components/management/managementPresentation'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
-import { TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { ManagementPagination, ManagementTable, ManagementTableState, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { StatusDot } from '@/components/domain/StatusDot'
 import { Button } from '@/components/ui/Button'
-import { TableCardSkeleton } from '@/components/ui/Skeleton'
+import { DatePicker } from '@/components/ui/DatePicker'
+import { TimeField } from '@/components/ui/TimeField'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getAuditLogsApi } from '@/features/reporting/api/managerApi'
 import type { AuditLogItemDto } from '@/features/reporting/types/manager.types'
 import { ManagerPortalLayout } from '@/layouts/DashboardLayout/ManagerPortalLayout'
-import { formatDateTimeVn } from '@/utils/date'
+import { formatDateTimeVn, normalizeTimeInput } from '@/utils/date'
 import { getEnumMeta, ROLE_CODE_META } from '@/utils/enumLabels'
 import { getSystemSettingLabel } from '@/utils/systemSettingLabels'
 import { Select } from '@/components/ui/Select'
@@ -41,8 +45,6 @@ const ACTION_OPTIONS = [
   { value: 'SESSION_CANCELLED', label: 'Hủy buổi học' },
   { value: 'SESSION_PUSHED_TO_END', label: 'Dời buổi học xuống cuối lịch' },
   { value: 'SESSION_SUBSTITUTE_COACH', label: 'Gán huấn luyện viên dạy thay' },
-  { value: 'AI_RECOMMENDATION_CREATED', label: 'Tạo gợi ý bài tập bằng AI' },
-  { value: 'AI_RECOMMENDATION_APPLIED', label: 'Áp dụng gợi ý bài tập bằng AI' },
   // Written by the backend since PR #122: CLASS_LOW_ENROLLMENT_DISMISSED (manager dismisses the low-enrollment warning) and
   // CANCELLED_CLASS_CHOICE_ON_BEHALF (staff choose the cancelled-class option for a member). The filter is an exact match.
   { value: 'CLASS_LOW_ENROLLMENT_DISMISSED', label: 'Bỏ qua cảnh báo lớp thiếu sĩ số' },
@@ -119,7 +121,6 @@ const ENTITY_OPTIONS = [
   { value: 'SPORT', label: 'Môn học' },
   { value: 'COURSE', label: 'Khóa học' },
   { value: 'EQUIPMENT', label: 'Thiết bị' },
-  { value: 'AI_RECOMMENDATION', label: 'Gợi ý bài tập bằng AI' },
 ]
 
 const ACTION_LABEL_MAP: Record<string, string> = Object.fromEntries(
@@ -230,6 +231,8 @@ function formatReadableValue(value: unknown): string {
 export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [fromTime, setFromTime] = useState('00:00')
+  const [toTime, setToTime] = useState('00:00')
   const [actorId, setActorId] = useState('')
   const [action, setAction] = useState('')
   const [entityType, setEntityType] = useState('')
@@ -237,6 +240,8 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
   const [actionGroup, setActionGroup] = useState('')
   const [sort, setSort] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [revision, setRevision] = useState(0)
 
   const [items, setItems] = useState<AuditLogItemDto[]>([])
   const [totalCount, setTotalCount] = useState(0)
@@ -246,8 +251,14 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
 
   const loadLogs = useCallback(
     async (signal?: AbortSignal) => {
-      if (fromDate && toDate && fromDate > toDate) {
-        setErrorMsg('Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
+      const startTime = normalizeTimeInput(fromTime)
+      const endTime = normalizeTimeInput(toTime)
+      const from = fromDate && startTime ? `${fromDate}T${startTime}` : undefined
+      const to = toDate && endTime ? `${toDate}T${endTime}` : undefined
+      if ((fromDate && !from) || (toDate && !to) || (from && to && from > to)) {
+        setErrorMsg(!from && fromDate || !to && toDate ? 'Nhập giờ hợp lệ từ 00:00 đến 23:59.'
+          : 'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.')
+        setIsLoading(false)
         return
       }
       setIsLoading(true)
@@ -255,20 +266,21 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
       try {
         const res = await getAuditLogsApi(
           {
-            fromDate: fromDate || undefined,
-            toDate: toDate || undefined,
+            fromDate: from,
+            toDate: to,
             actorId: actorId.trim() || undefined,
             action: action || undefined,
             entityType: entityType || undefined,
             entityId: entityId.trim() || undefined,
             page,
-            pageSize: MANAGEMENT_PAGE_SIZE,
+            pageSize,
             actionGroup: actionGroup || undefined,
             sort,
           },
           signal,
         )
         if (!signal?.aborted) {
+          if (page > lastPage(res.totalCount, pageSize)) setPage(lastPage(res.totalCount, pageSize))
           setItems(res.items)
           setTotalCount(res.totalCount)
         }
@@ -280,7 +292,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
         if (!signal?.aborted) setIsLoading(false)
       }
     },
-    [fromDate, toDate, actorId, action, entityType, entityId, page, actionGroup, sort],
+    [fromDate, toDate, fromTime, toTime, actorId, action, entityType, entityId, page, pageSize, actionGroup, sort],
   )
 
   useEffect(() => {
@@ -292,7 +304,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [loadLogs])
+  }, [loadLogs, revision])
 
   const diffKeys = useMemo(() => {
     if (!selectedLog) return []
@@ -303,11 +315,15 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
     return Array.from(keys)
   }, [selectedLog])
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / MANAGEMENT_PAGE_SIZE))
+  const headers = ['Thời gian', 'Người thực hiện', 'Hành động', 'Đối tượng', { label: 'Chi tiết', align: 'right' }] as const
+
+  const isFiltered = Boolean(fromDate || toDate || actorId || action || entityType || entityId || actionGroup) || sort !== 'desc'
 
   const handleResetFilters = () => {
     setFromDate('')
     setToDate('')
+    setFromTime('00:00')
+    setToTime('00:00')
     setActorId('')
     setAction('')
     setEntityType('')
@@ -325,242 +341,109 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
       onLoggedOut={onLoggedOut}
     >
       <div className="flex flex-col gap-[20px]">
-        {/* Filter Panel */}
-        <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[18px] backdrop-blur-md">
-          <div className="grid grid-cols-1 gap-[12px] sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Từ thời điểm</span>
-              <input
-                type="datetime-local"
-                value={fromDate}
-                onChange={(e) => {
-                  setFromDate(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Đến thời điểm</span>
-              <input
-                type="datetime-local"
-                value={toDate}
-                onChange={(e) => {
-                  setToDate(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Người thực hiện</span>
-              <input
-                type="text"
-                placeholder="Tên, email, SĐT hoặc ID"
-                value={actorId}
-                onChange={(e) => {
-                  setActorId(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary placeholder:text-text-muted transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Loại hành động</span>
-              <Select
-                value={action}
-                onChange={(e) => {
-                  setAction(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              >
-                {ACTION_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Đối tượng</span>
-              <Select
-                value={entityType}
-                onChange={(e) => {
-                  setEntityType(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              >
-                {ENTITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="flex flex-col gap-[4px] font-sans text-[12px] text-text-secondary">
-              <span>Mã đối tượng</span>
-              <input
-                type="text"
-                placeholder="VD: DH00000845..."
-                value={entityId}
-                onChange={(e) => {
-                  setEntityId(e.target.value)
-                  setPage(1)
-                }}
-                className="h-[36px] rounded-[6px] border border-white/[0.1] bg-[#111116] px-[10px] font-sans text-[13px] text-text-primary placeholder:text-text-muted transition-colors hover:border-white/[0.18] focus:border-brand-orange/80 focus:outline-none"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-text-secondary">
-              Nhóm thao tác
-              <select value={actionGroup} onChange={(e) => { setActionGroup(e.target.value); setPage(1) }}
-                className="h-9 rounded-md border border-border-default bg-bg-elevated px-2 text-text-primary">
-                <option value="">Tất cả nhóm</option>
-                {Object.entries(ACTION_GROUP_LABEL_MAP).map(([value, label]) =>
-                  <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-text-secondary">
-              Sắp xếp theo thời điểm
-              <select value={sort} onChange={(e) => { setSort(e.target.value === 'asc' ? 'asc' : 'desc'); setPage(1) }}
-                className="h-9 rounded-md border border-border-default bg-bg-elevated px-2 text-text-primary">
-                <option value="desc">Mới nhất trước</option>
-                <option value="asc">Cũ nhất trước</option>
-              </select>
-            </label>
-          </div>
+        <ListToolbar
+          label="Tìm người thực hiện" instant
+          placeholder="Tên, email, SĐT hoặc ID người thực hiện"
+          searchText={actorId} onSearchText={(value) => { setActorId(value); setPage(1) }}
+          onSubmit={() => undefined} onClear={handleResetFilters}
+          isFiltered={isFiltered} resultCount={isLoading || errorMsg ? undefined : totalCount}
+          sort={{ value: sort, label: 'Sắp xếp theo thời điểm', options: [
+            { key: 'desc', label: 'Mới nhất trước' }, { key: 'asc', label: 'Cũ nhất trước' },
+          ], onChange: (key) => { setSort(key === 'asc' ? 'asc' : 'desc'); setPage(1) }, inHeaders: true }}
+        >
+          {[
+            { label: 'Từ thời điểm', date: fromDate, time: fromTime, setDate: setFromDate, setTime: setFromTime },
+            { label: 'Đến thời điểm', date: toDate, time: toTime, setDate: setToDate, setTime: setToTime },
+          ].map((boundary) => (
+            <ToolbarField key={boundary.label} label={boundary.label}>
+              <div className="grid grid-cols-[minmax(0,10rem)_6rem] gap-2">
+                <DatePicker aria-label={`${boundary.label} - ngày`} className={managementControl} value={boundary.date}
+                  onValueChange={(value) => {
+                    boundary.setDate(value)
+                    if (!value) boundary.setTime('00:00')
+                    setPage(1)
+                  }} />
+                <TimeField aria-label={`${boundary.label} - giờ`} className={managementControl} value={boundary.time} disabled={!boundary.date}
+                  required={Boolean(boundary.date)} onValueChange={(value) => {
+                    boundary.setTime(value)
+                    setPage(1)
+                  }} />
+              </div>
+            </ToolbarField>
+          ))}
+          <ToolbarField label="Loại hành động">
+            <Select aria-label="Loại hành động" value={action} className={managementControl}
+              onChange={(e) => { setAction(e.target.value); setPage(1) }}>
+              {ACTION_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </Select>
+          </ToolbarField>
+          <ToolbarField label="Đối tượng">
+            <Select aria-label="Đối tượng" value={entityType} className={managementControl}
+              onChange={(e) => { setEntityType(e.target.value); setPage(1) }}>
+              {ENTITY_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </Select>
+          </ToolbarField>
+          <ToolbarField label="Mã đối tượng" className="grow-[3] basis-[16rem]">
+            <input type="text" aria-label="Mã đối tượng" placeholder="VD: DH00000845…" value={entityId}
+              onChange={(e) => { setEntityId(e.target.value); setPage(1) }} className={`${managementControl} w-full`} />
+          </ToolbarField>
+          <ToolbarField label="Nhóm thao tác">
+            <Select aria-label="Nhóm thao tác" value={actionGroup} className={managementControl}
+              onChange={(e) => { setActionGroup(e.target.value); setPage(1) }}>
+              <option value="">Tất cả nhóm</option>
+              {Object.entries(ACTION_GROUP_LABEL_MAP).map(([value, label]) =>
+                <option key={value} value={value}>{label}</option>)}
+            </Select>
+          </ToolbarField>
+        </ListToolbar>
 
-          <div className="mt-[14px] flex flex-wrap items-center justify-between gap-[10px] border-t border-white/[0.06] pt-[12px]">
-            <span className="font-sans text-[12px] tabular-nums text-text-muted">
-              Hiển thị <strong className="text-text-primary">{items.length}</strong> / {totalCount}{' '}
-              bản ghi nhật ký (chỉ đọc)
-            </span>
-            <div className="flex items-center gap-[8px]">
-              <Button type="button" variant="secondary" onClick={handleResetFilters}>
-                Xóa bộ lọc
-              </Button>
-            </div>
-          </div>
-        </section>
-
-        {errorMsg && <InlineBanner variant="error" title="Lỗi tải nhật ký" description={errorMsg} />}
-
-        {/* Read-only Audit Logs Table */}
-        {isLoading ? (
-          <TableCardSkeleton columns={6} rows={6} label="Đang tải nhật ký thao tác..." />
-        ) : (
-        <section className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
-          {items.length === 0 ? (
-            <p className="py-[28px] text-center font-sans text-[14px] text-text-muted">
-              Không tìm thấy bản ghi nhật ký phù hợp với bộ lọc hiện tại.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-sans text-[13px]">
-                <thead className="border-b border-white/[0.08] bg-white/[0.02] text-[12px] font-medium text-text-muted">
-                  <tr>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Thời gian</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Người thực hiện</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Hành động</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Đối tượng</th>
-                    <th className="whitespace-nowrap px-4 py-3 font-medium">Tóm tắt</th>
-                    <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Chi tiết</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.05]">
-                  {items.map((log) => (
-                    <tr
-                      key={log.id}
-                      onClick={() => setSelectedLog(log)}
-                      className="cursor-pointer transition-colors hover:bg-white/[0.03]"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-[12px] tabular-nums text-text-secondary">
-                        {formatDateTimeVn(log.occurredAt)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <p className="font-medium text-text-primary">{log.actorName}</p>
-                        <span className="text-[11px] text-text-muted">
-                          {formatActorRoleVn(log.actorRole)}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-[6px]">
-                          <span className="rounded-[4px] border border-white/[0.08] bg-white/[0.04] px-[7px] py-[2px] font-sans text-[11px] font-semibold text-brand-orange">
-                            {formatAuditActionVn(log.action)}
-                          </span>
-                          {log.isEmergency && (
-                            <span className="rounded-full bg-rose-500/20 px-[7px] py-[1px] text-[10px] font-semibold text-rose-400">
-                              KHẨN CẤP
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-[2px] text-[11px] text-text-muted">
-                          {formatAuditGroupVn(log.actionGroup)}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <p className="font-medium text-text-primary">
-                          {formatAuditEntityVn(log.entityType)}
-                        </p>
-                        <p className="font-mono text-[11px] tabular-nums text-text-muted">
-                          {log.entityCode ?? log.entityId}
-                        </p>
-                      </td>
-                      <td className="min-w-[200px] max-w-[360px] break-words px-4 py-3 leading-[1.5] text-text-secondary">
-                        {log.summary.replace(log.action, formatAuditActionVn(log.action))}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                        <TableActionGroup>
-                          <TableIconAction
-                            label="Xem chi tiết"
-                            aria-label="Xem chi tiết"
-                            icon={<Eye className="h-4 w-4" aria-hidden="true" />}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setSelectedLog(log)
-                            }}
-                          />
-                        </TableActionGroup>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-end gap-[10px] border-t border-white/[0.06] bg-white/[0.02] px-4 py-3">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </Button>
-              <span className="whitespace-nowrap font-sans text-[13px] tabular-nums text-text-secondary">
-                Trang {page} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </Button>
-            </div>
-          )}
-        </section>
-        )}
+        <ManagementTable label="Nhật ký thao tác" headers={headers} busy={isLoading}
+          columnSorts={{ 'Thời gian': { asc: 'asc', desc: 'desc', first: 'desc' } }}
+          sort={{ value: sort, defaultKey: 'desc', onChange: (key) => { setSort(key === 'asc' ? 'asc' : 'desc'); setPage(1) } }}
+          footer={!isLoading && !errorMsg && <ManagementPagination page={page} pageSize={pageSize}
+            totalCount={totalCount} onPage={setPage} onPageSize={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }} />}>
+          {!isLoading && !errorMsg && items.length ? items.map((log) => (
+            <tr
+              key={log.id}
+              className="border-t border-border-divider transition-colors hover:bg-white/[0.03]"
+            >
+              <td className="whitespace-nowrap px-4 py-3 font-sans tabular-nums text-text-secondary">
+                {formatDateTimeVn(log.occurredAt)}
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">{log.actorName}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-text-primary">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{formatAuditActionVn(log.action)}</span>
+                  {log.isEmergency && <StatusDot tone="danger" label="Khẩn cấp" />}
+                </div>
+              </td>
+              <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">{formatAuditEntityVn(log.entityType)}</td>
+              <td className="whitespace-nowrap px-4 py-3 text-right">
+                <TableActionGroup>
+                  <TableIconAction
+                    label="Xem chi tiết"
+                    aria-label="Xem chi tiết"
+                    icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => setSelectedLog(log)}
+                  />
+                </TableActionGroup>
+              </td>
+            </tr>
+          )) : <ManagementTableState columns={headers.length}
+            resource={isLoading ? { status: 'loading' } : errorMsg ? { status: 'error', message: errorMsg } : { status: 'ready', data: items }}
+            empty="Không tìm thấy bản ghi nhật ký phù hợp với bộ lọc hiện tại."
+            unavailable="Nhật ký thao tác chưa khả dụng."
+            onRetry={() => setRevision((value) => value + 1)} />}
+        </ManagementTable>
 
         {/* Diff Detail Modal */}
         {selectedLog && (
           <ManagementDialog
             title="Chi tiết thay đổi"
+            size="wide"
             onClose={() => setSelectedLog(null)}
           >
             <div className="flex flex-col gap-[16px]">
@@ -582,6 +465,10 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                   </strong>
                 </div>
                 <div>
+                  <span className="text-text-muted">Nhóm hành động: </span>
+                  <strong className="text-text-primary">{formatAuditGroupVn(selectedLog.actionGroup)}</strong>
+                </div>
+                <div>
                   <span className="text-text-muted">Đối tượng: </span>
                   <strong className="tabular-nums text-text-primary">
                     {formatAuditEntityVn(selectedLog.entityType)} · {selectedLog.entityCode ?? selectedLog.entityId}
@@ -589,7 +476,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                 </div>
                 {selectedLog.isEmergency && (
                   <div>
-                    <span className="rounded-full bg-rose-500/20 px-[8px] py-[2px] text-[11px] font-semibold text-rose-400">
+                    <span className="rounded-full bg-rose-500/20 px-[8px] py-[2px] text-xs font-semibold text-rose-400">
                       Thao tác khẩn cấp (vượt ngưỡng giờ quy định)
                     </span>
                   </div>
@@ -644,7 +531,7 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                               <span className="font-sans text-[13px] font-semibold text-text-primary">
                                 {fieldLabel}
                               </span>
-                              <span className="font-sans text-[11px] text-text-muted">
+                              <span className="font-sans text-xs text-text-muted">
                                 {changedDays.length > 0
                                   ? `${changedDays.length} ngày thay đổi`
                                   : '7 ngày'}
@@ -693,18 +580,18 @@ export function AuditLogsPage({ onNavigate, onLoggedOut }: AuditLogsPageProps) {
                           </div>
                           <div className="grid grid-cols-1 divide-y divide-white/[0.06] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
                             <div className="bg-rose-500/[0.04] px-4 py-3">
-                              <span className="block font-sans text-[11px] font-medium text-text-muted">
+                              <span className="block font-sans text-xs font-medium text-text-muted">
                                 Trước
                               </span>
-                              <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[12px] text-rose-300">
+                              <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-[12px] text-rose-300">
                                 {formatReadableValue(oldVal)}
                               </pre>
                             </div>
                             <div className="bg-emerald-500/[0.04] px-4 py-3">
-                              <span className="block font-sans text-[11px] font-medium text-text-muted">
+                              <span className="block font-sans text-xs font-medium text-text-muted">
                                 Sau
                               </span>
-                              <pre className="mt-1 whitespace-pre-wrap break-words font-mono text-[12px] text-emerald-300">
+                              <pre className="mt-1 whitespace-pre-wrap break-words font-sans text-[12px] text-emerald-300">
                                 {formatReadableValue(newVal)}
                               </pre>
                             </div>

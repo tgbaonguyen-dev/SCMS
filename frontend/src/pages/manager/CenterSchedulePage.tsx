@@ -1,17 +1,20 @@
-import { DatePicker } from '@/components/ui/DatePicker'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementHeading } from '@/components/management/ManagementTable'
-import { managementControl } from '@/components/management/managementPresentation'
+import { CalendarViewSwitch } from '@/features/scheduling/components/CalendarViewSwitch'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
+import { ToolbarField } from '@/components/management/ToolbarControls'
 import { TableCardSkeleton } from '@/components/ui/Skeleton'
 import { listAll, listRooms } from '@/features/catalog/api/catalogApi'
 import { listRoomClosures } from '@/features/catalog/api/closureApi'
 import { useFormInstance } from '@/features/catalog/hooks/useFormInstance'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import { listActiveCoaches, listSessions } from '@/features/scheduling/api/classManagementApi'
+import { CalendarNavigator } from '@/features/scheduling/components/CalendarNavigator'
+import { CalendarSearchBox } from '@/features/scheduling/components/CalendarSearchBox'
+import { matchesSearch } from '@/features/scheduling/utils/matchesSearch'
+import { SessionListView } from '@/features/scheduling/components/SessionListView'
 import { SessionPanel } from '@/features/scheduling/components/SessionPanel'
 import { WeekCalendar } from '@/features/scheduling/components/WeekCalendar'
 import { closureEntries, sessionEntry } from '@/features/scheduling/utils/calendarEntries'
@@ -23,7 +26,7 @@ import {
   todayIsoVn,
 } from '@/utils/date'
 
-type View = 'room' | 'coach'
+type Layout = 'calendar' | 'list'
 
 export function CenterSchedulePage() {
   const { showToast } = useToast()
@@ -32,10 +35,10 @@ export function CenterSchedulePage() {
     const day = target.get('day')
     return startOfWeekIso(day && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) ? day : todayIsoVn())
   })
-  const [view, setView] = useState<View>('room')
-  const [resourceId, setResourceId] = useState('')
-  const [jump, setJump] = useState('')
-  const [jumpError, setJumpError] = useState(false)
+  const [roomId, setRoomId] = useState('')
+  const [coachId, setCoachId] = useState('')
+  const [layout, setLayout] = useState<Layout>('calendar')
+  const [query, setQuery] = useState('')
   const dialog = useFormInstance<{ classId: number; sessionId: number }>()
   const [saving, setSaving] = useState(false)
   const weekEnd = addDaysIso(weekStart, 6)
@@ -43,19 +46,19 @@ export function CenterSchedulePage() {
   const load = useCallback((signal: AbortSignal) => listSessions({
     fromDate: weekStart,
     toDate: weekEnd,
-    roomId: view === 'room' && resourceId ? Number(resourceId) : undefined,
-    coachId: view === 'coach' && resourceId ? Number(resourceId) : undefined,
-  }, signal), [weekStart, weekEnd, view, resourceId])
+    roomId: roomId ? Number(roomId) : undefined,
+    coachId: coachId ? Number(coachId) : undefined,
+  }, signal), [weekStart, weekEnd, roomId, coachId])
   const { resource, retry } = useManagementQuery(load)
-  // Closures belong to rooms, so only the room view draws them.
+  // Closures belong to rooms, so a coach filter hides them.
   const loadClosures = useCallback((signal: AbortSignal) => listAll((paging, pageSignal) => listRoomClosures({
     page: paging.page,
     pageSize: paging.pageSize,
     fromDate: weekStart,
     toDate: weekEnd,
-    roomId: resourceId ? Number(resourceId) : undefined,
-  }, pageSignal), signal), [weekStart, weekEnd, resourceId])
-  const closures = useManagementQuery(view === 'room' ? loadClosures : undefined, { auxiliary: true })
+    roomId: roomId ? Number(roomId) : undefined,
+  }, pageSignal), signal), [weekStart, weekEnd, roomId])
+  const closures = useManagementQuery(!coachId ? loadClosures : undefined, { auxiliary: true })
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(loadRooms, { auxiliary: true })
   const coaches = useManagementQuery(listActiveCoaches, { auxiliary: true })
@@ -74,10 +77,12 @@ export function CenterSchedulePage() {
   const filterError = rooms.resource.status === 'error' ? rooms.resource.message
     : coaches.resource.status === 'error' ? coaches.resource.message : undefined
   const today = todayIsoVn()
-  const blocks = view === 'room' && closures.resource.status === 'ready'
+  const blocks = !coachId && closures.resource.status === 'ready'
     ? closureEntries(closures.resource.data, weekStart) : []
-  const entries = sessions ? [
-    ...sessions.map((session) => sessionEntry(session, view, {
+  const visibleSessions = sessions?.filter((session) =>
+    matchesSearch(query, `${session.className} ${session.sportName} ${session.roomName} ${session.coachName}`))
+  const entries = visibleSessions ? [
+    ...visibleSessions.map((session) => sessionEntry(session, 'room', {
       selected: dialog.current?.value.sessionId === session.id,
       onSelect: () => { if (!saving) dialog.open({ classId: session.classId, sessionId: session.id }) },
     })),
@@ -91,109 +96,48 @@ export function CenterSchedulePage() {
     change()
   }
 
-  function goTo(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setJumpError(!jump)
-    if (jump) show(() => setWeekStart(startOfWeekIso(jump)))
-  }
-
   return (
     <>
       <ManagementHeading title="Lịch Trung Tâm" />
       <section
         aria-label="Điều hướng và bộ lọc lịch"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-white/[0.08] bg-[#0e1017]/90 px-4 py-3 backdrop-blur-md"
+        className="flex flex-col gap-3.5 rounded-xl border border-border-default bg-bg-card p-4 backdrop-blur-md"
       >
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5">
-            <button
-              type="button"
-              aria-label="Tuần trước"
-              onClick={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
-            >
-              <ChevronLeft className="size-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => show(() => setWeekStart(startOfWeekIso(today)))}
-              className="inline-flex h-8 cursor-pointer items-center rounded-[4px] px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-white/[0.07]"
-            >
-              Tuần này
-            </button>
-            <button
-              type="button"
-              aria-label="Tuần sau"
-              onClick={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
-              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] text-text-secondary transition-colors hover:bg-white/[0.07] hover:text-text-primary"
-            >
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-          <p role="status" className="whitespace-nowrap font-display text-[15px] font-bold tabular-nums text-text-primary">
-            {formatDateVn(weekStart)} – {formatDateVn(weekEnd)}
-          </p>
+        {layout === 'calendar' && (
+          <CalendarSearchBox value={query} onChange={setQuery} matched={visibleSessions?.length} total={sessions?.length} />
+        )}
+        <div className={`flex flex-wrap items-center justify-between gap-3 ${layout === 'calendar' ? 'border-t border-white/[0.06] pt-3' : ''}`}>
+          <CalendarViewSwitch<Layout> label="Dạng hiển thị" value={layout} onChange={setLayout}
+            options={[{ value: 'calendar', label: 'Lịch tuần' }, { value: 'list', label: 'Danh sách' }]} />
+          <CalendarNavigator unit="Tuần" title={`${formatDateVn(weekStart)} – ${formatDateVn(weekEnd)}`}
+            onPrevious={() => show(() => setWeekStart(addDaysIso(weekStart, -7)))}
+            onNext={() => show(() => setWeekStart(addDaysIso(weekStart, 7)))}
+            onCurrent={() => show(() => setWeekStart(startOfWeekIso(today)))}
+            onJump={(date) => show(() => setWeekStart(startOfWeekIso(date)))} />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            role="group"
-            aria-label="Chế độ xem lịch"
-            className="inline-flex rounded-[6px] border border-white/[0.09] bg-[#090a0f] p-0.5"
-          >
-            {(
-              [
-                { value: 'room', label: 'Theo phòng' },
-                { value: 'coach', label: 'Theo HLV' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={view === opt.value}
-                onClick={() => show(() => { setView(opt.value); setResourceId('') })}
-                className={`cursor-pointer rounded-[4px] px-3 py-1.5 font-sans text-xs font-semibold transition-colors ${
-                  view === opt.value
-                    ? 'bg-brand-orange text-[#09090b]'
-                    : 'text-text-muted hover:text-text-primary'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <Select
-            aria-label={view === 'room' ? 'Lọc theo phòng' : 'Lọc theo Huấn luyện viên'}
-            className={`${managementControl} min-h-9 py-1.5 text-xs`}
-            value={resourceId}
-            onChange={(event) => show(() => setResourceId(event.target.value))}
-          >
-            <option value="">{view === 'room' ? 'Tất cả phòng' : 'Tất cả Huấn luyện viên'}</option>
-            {view === 'room'
-              ? roomList?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)
-              : coachList?.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
-          </Select>
-
-          <form onSubmit={goTo} className="flex items-center gap-1.5">
-            <DatePicker
-              aria-label="Đi tới ngày"
-              aria-invalid={jumpError}
-              className={`${managementControl} min-h-9 w-[164px] py-1.5 text-xs ${jumpError ? 'border-status-danger' : ''}`}
-              value={jump}
-              onChange={(event) => { setJump(event.target.value); setJumpError(false) }}
-            />
-            <Button type="submit" variant="secondary" className="min-h-9 px-3 py-1.5 text-[11px]">
-              Đi tới
-            </Button>
-          </form>
+        <div className="flex flex-wrap items-end gap-3 border-t border-white/[0.06] pt-3">
+          <ToolbarField label="Phòng">
+            <Select aria-label="Lọc theo phòng" value={roomId} onChange={(event) => show(() => setRoomId(event.target.value))}>
+              <option value="">Tất cả phòng</option>
+              {roomList?.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
+            </Select>
+          </ToolbarField>
+          <ToolbarField label="Huấn luyện viên">
+            <Select aria-label="Lọc theo Huấn luyện viên" value={coachId} onChange={(event) => show(() => setCoachId(event.target.value))}>
+              <option value="">Tất cả Huấn luyện viên</option>
+              {coachList?.map((coach) => <option key={coach.id} value={coach.id}>{coach.fullName}</option>)}
+            </Select>
+          </ToolbarField>
+          {(roomId || coachId) && (
+            <Button variant="secondary" onClick={() => show(() => { setRoomId(''); setCoachId('') })}>Xóa bộ lọc</Button>
+          )}
         </div>
       </section>
       {filterError && (
         <InlineBanner variant="warning" title="Chưa tải được bộ lọc" description={filterError}
           actionLabel="Thử lại" onAction={() => { rooms.retry(); coaches.retry() }} />
       )}
-      {view === 'room' && closures.resource.status === 'error' && (
+      {!coachId && closures.resource.status === 'error' && (
         <InlineBanner variant="warning" title="Chưa tải được lịch khóa phòng" description={closures.resource.message}
           actionLabel="Thử lại" onAction={closures.retry} />
       )}
@@ -218,11 +162,20 @@ export function CenterSchedulePage() {
           actionLabel="Thử lại" onAction={retry} />
       )}
       {sessions && !sessions.length && (
-        <p role="status" className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-6 text-center text-sm text-text-secondary backdrop-blur-md">
+        <p role="status" className="rounded-[8px] border border-border-default bg-bg-card p-6 text-center text-sm text-text-secondary backdrop-blur-md">
           Không có buổi học nào trong tuần này.
         </p>
       )}
-      {sessions && entries.length > 0 && (
+      {layout === 'list' && sessions && sessions.length > 0 && (
+        <SessionListView sessions={sessions} resetKey={`${weekStart}|${roomId}|${coachId}`}
+          onSelect={(session) => { if (!saving) dialog.open({ classId: session.classId, sessionId: session.id }) }} />
+      )}
+      {layout === 'calendar' && query.trim() !== '' && sessions && sessions.length > 0 && visibleSessions?.length === 0 && (
+        <p role="status" className="rounded-[8px] border border-border-default bg-bg-card p-6 text-center text-sm text-text-secondary backdrop-blur-md">
+          Không có buổi nào khớp với tìm kiếm.
+        </p>
+      )}
+      {layout === 'calendar' && sessions && entries.length > 0 && (
         <WeekCalendar label="Lịch tuần theo giờ" weekStart={weekStart} todayIso={today} entries={entries} />
       )}
     </>

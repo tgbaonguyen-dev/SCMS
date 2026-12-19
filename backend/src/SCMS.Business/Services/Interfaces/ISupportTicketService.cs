@@ -5,6 +5,8 @@ namespace SCMS.Business.Services.Interfaces;
 
 public interface ISupportTicketService
 {
+    Task<Guid> WaitForChangesAsync(Guid? since, CancellationToken ct = default);
+
     Task<PagedResult<SupportTicketListItemDto>> GetListAsync(
         string? status,
         string? category,

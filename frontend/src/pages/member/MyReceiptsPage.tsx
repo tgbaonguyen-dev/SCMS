@@ -1,7 +1,10 @@
-import { PortalSearchField, filterPanel, filterRow, filterDivider, filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { ToolbarField } from '@/components/management/ToolbarControls'
 import { normalizeSearch } from '@/utils/normalizeSearch'
 import { listAll } from '@/features/catalog/api/catalogApi'
-import { ManagementPagination } from '@/components/management/ManagementTable'
+import { ManagementPagination, ManagementTable } from '@/components/management/ManagementTable'
+import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
@@ -27,7 +30,6 @@ import { MemberPortalLayout } from '@/layouts/DashboardLayout/MemberPortalLayout
 import { formatVnd } from '@/utils/currency'
 import { formatDateVn, todayIsoVn } from '@/utils/date'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { Select } from '@/components/ui/Select'
 
 type ReceiptSortKey =
   | 'date_desc'
@@ -316,8 +318,24 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
-      <section className={filterPanel}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <ListToolbar
+        label="Tìm biên nhận" searchTestId="receipt-search" instant
+        placeholder="Tìm mã biên nhận, mã đơn hoặc tên gói/lớp"
+        searchText={searchQuery} onSearchText={(value) => { setSearchQuery(value); setPage(1) }}
+        onSubmit={() => undefined}
+        onClear={() => {
+          setSearchQuery('')
+          setFromDate('')
+          setToDate('')
+          setMethodFilter('all')
+          setSortKey('date_desc')
+          setPage(1)
+        }}
+        clearTestId="receipt-reset"
+        isFiltered={localFilter || Boolean(fromDate || toDate)} resultCount={resultCount}
+        sort={{ value: sortKey, options: RECEIPT_SORT_OPTIONS, label: 'Sắp xếp biên nhận',
+          onChange: (key) => { setSortKey(key as ReceiptSortKey); setPage(1) }, inHeaders: true }}
+        tabs={(
           <div className={filterTabs} role="group" aria-label="Phương thức thanh toán">
             {([
               { id: 'all', label: 'Tất cả' },
@@ -330,51 +348,29 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               </button>
             ))}
           </div>
-          <span className="text-[13px] tabular-nums text-text-secondary">{resultCount} biên nhận</span>
-        </div>
-        <div className={`${filterRow} ${filterDivider}`}>
-          <PortalSearchField label="Tìm biên nhận" data-testid="receipt-search"
-            placeholder="Tìm mã biên nhận, mã đơn hoặc tên gói/lớp"
-            value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setPage(1) }} />
-          <label>
-            <span>Từ ngày</span>
-            <DatePicker value={fromDate} onChange={e => { setFromDate(e.target.value); setPage(1) }} />
-          </label>
-          <label>
-            <span>Đến ngày</span>
-            <DatePicker value={toDate} onChange={e => { setToDate(e.target.value); setPage(1) }} />
-          </label>
-          <label>
-            <span>Sắp xếp</span>
-            <Select aria-label="Sắp xếp biên nhận" value={sortKey} className="min-w-[205px]"
-              onChange={e => { setSortKey(e.target.value as ReceiptSortKey); setPage(1) }}>
-              {RECEIPT_SORT_OPTIONS.map(opt => <option key={opt.key} value={opt.key}>{opt.label}</option>)}
-            </Select>
-          </label>
-          {localFilter || fromDate || toDate ? (
-            <Button variant="secondary" data-testid="receipt-reset" onClick={() => {
-              setSearchQuery('')
-              setFromDate('')
-              setToDate('')
-              setMethodFilter('all')
-              setSortKey('date_desc')
-              setPage(1)
-            }}>Xóa bộ lọc</Button>
-          ) : null}
-        </div>
-      </section>
+        )}
+      >
+        <ToolbarField label="Từ ngày">
+          <DatePicker aria-label="Từ ngày" className={managementControl} value={fromDate}
+            onChange={e => { setFromDate(e.target.value); setPage(1) }} />
+        </ToolbarField>
+        <ToolbarField label="Đến ngày">
+          <DatePicker aria-label="Đến ngày" className={managementControl} value={toDate}
+            onChange={e => { setToDate(e.target.value); setPage(1) }} />
+        </ToolbarField>
+      </ListToolbar>
 
       {errorMsg && (
         <InlineBanner variant="error" title="Không tải được biên nhận" description={errorMsg} />
       )}
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-6 min-[1360px]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         {/* Receipts List Table */}
         <motion.section
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, delay: 0.04, ease: [0.22, 1, 0.36, 1] }}
-          className="flex min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90"
+          className="min-w-0"
         >
           {isLoading ? (
             <ListRowsSkeleton rows={4} label="Đang tải danh sách biên nhận..." />
@@ -383,58 +379,62 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
               Chưa có biên nhận thanh toán nào phù hợp.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="pin-code member-receipts" aria-label="Biên nhận của tôi">
-                <thead>
-                  <tr>
-                    <th>Mã biên nhận</th>
-                    <th>Ngày lập</th>
-                    <th className="max-sm:hidden">Nội dung</th>
-                    <th className="text-right">Số tiền</th>
-                    {hasRevisions && <th>Trạng thái</th>}
+            <ManagementTable
+              label="Biên nhận của tôi"
+              sort={{ value: sortKey, defaultKey: 'date_desc', onChange: (key) => { setSortKey(key as ReceiptSortKey); setPage(1) } }}
+              columnSorts={{
+                'Mã biên nhận': { asc: 'code_asc', desc: 'code_desc' },
+                'Ngày lập': { asc: 'date_asc', desc: 'date_desc', first: 'desc' },
+                'Số tiền': { asc: 'amount_asc', desc: 'amount_desc', first: 'desc' },
+              }}
+              tableClassName="pin-code member-receipts"
+              numericHeaders={['Số tiền']}
+              headers={[
+                'Mã biên nhận', 'Ngày lập',
+                { label: 'Nội dung', className: 'max-sm:hidden' },
+                'Số tiền',
+                ...(hasRevisions ? ['Trạng thái'] : []),
+              ]}
+              footer={resultCount > 0 ? (
+                <ManagementPagination page={page} totalCount={resultCount} onPage={setPage} />
+              ) : undefined}
+            >
+              {visibleReceipts.map(receipt => {
+                const status = getReceiptStatusMeta(receipt.status)
+                const selected = selectedReceiptId === receipt.id
+                return (
+                  <tr key={receipt.id} className={`${managementRow}${selected ? ' bg-white/[0.06]' : ''}`}>
+                    <th scope="row" className={`${managementCell} whitespace-nowrap text-left font-semibold tabular-nums text-text-primary`}>
+                      <button
+                        type="button"
+                        data-testid={`receipt-${receipt.id}`}
+                        aria-current={selected}
+                        aria-controls="receipt-preview"
+                        className="cursor-pointer"
+                        onClick={() => {
+                          setSelectedReceiptId(receipt.id)
+                          if (window.matchMedia('(width < 85rem)').matches) {
+                            document.getElementById('receipt-preview')?.scrollIntoView({ block: 'start' })
+                          }
+                        }}
+                      >
+                        {receipt.receiptCode}
+                      </button>
+                    </th>
+                    <td className={`${managementCell} whitespace-nowrap`}>{formatDateVn(receipt.issuedAtIso)}</td>
+                    <td className={`${managementCell} min-w-0 wrap-anywhere text-text-primary max-sm:hidden`}>{receipt.itemDescription}</td>
+                    <td data-testid="receipt-amount" className={`${managementCell} whitespace-nowrap text-right font-medium text-text-primary`}>
+                      {formatVnd(receipt.amountVnd)}
+                    </td>
+                    {hasRevisions && (
+                      <td className={`${managementCell} whitespace-nowrap`}>
+                        <StatusDot tone={status?.tone ?? 'success'} label={status?.label ?? 'Bản gốc'} />
+                      </td>
+                    )}
                   </tr>
-                </thead>
-                <tbody>
-                  {visibleReceipts.map(receipt => {
-                    const status = getReceiptStatusMeta(receipt.status)
-                    const selected = selectedReceiptId === receipt.id
-                    return (
-                      <tr key={receipt.id} className={selected ? 'bg-white/[0.06]' : undefined}>
-                        <th scope="row" className="whitespace-nowrap">
-                          <button
-                            type="button"
-                            data-testid={`receipt-${receipt.id}`}
-                            aria-current={selected}
-                            aria-controls="receipt-preview"
-                            className="cursor-pointer"
-                            onClick={() => {
-                              setSelectedReceiptId(receipt.id)
-                              if (window.matchMedia('(width < 80rem)').matches) {
-                                document.getElementById('receipt-preview')?.scrollIntoView({ block: 'start' })
-                              }
-                            }}
-                          >
-                            {receipt.receiptCode}
-                          </button>
-                        </th>
-                        <td className="whitespace-nowrap">{formatDateVn(receipt.issuedAtIso)}</td>
-                        <td className="min-w-32 wrap-anywhere max-sm:hidden">{receipt.itemDescription}</td>
-                        <td data-testid="receipt-amount" className="whitespace-nowrap text-right font-medium">
-                          {formatVnd(receipt.amountVnd)}
-                        </td>
-                        {hasRevisions && (
-                          <td>{status ? <StatusDot tone={status.tone} label={status.label} /> : 'Bản gốc'}</td>
-                        )}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {resultCount > 0 && (
-            <ManagementPagination page={page} totalCount={resultCount} onPage={setPage} />
+                )
+              })}
+            </ManagementTable>
           )}
         </motion.section>
 
@@ -444,9 +444,9 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.34, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-          className="min-w-0 scroll-mt-20 xl:sticky xl:top-6"
+          className="min-w-0 scroll-mt-20 min-[1360px]:sticky min-[1360px]:top-6"
         >
-          <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-6">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md sm:p-7">
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="whitespace-nowrap font-sans text-[12px] font-semibold uppercase tracking-[0.48px] text-brand-orange">
@@ -459,11 +459,11 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
               {selectedReceipt ? (
                 <>
-                  <div className="rounded-xl border border-white/[0.08] bg-[#121318]/90 p-5">
+                  <div className="rounded-xl border border-white/[0.08] bg-[#121318]/90 p-6">
                     {/* Top: Receipt Code + Status */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="font-sans text-[13px] font-semibold tabular-nums text-brand-orange">
+                        <span className="font-sans text-[15px] font-semibold tabular-nums text-brand-orange">
                           #{selectedReceipt.receiptCode}
                         </span>
                         <button
@@ -513,7 +513,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                         Tổng số tiền thanh toán
                       </span>
                       <p
-                        className={`whitespace-nowrap font-display text-[32px] font-bold leading-[1.15] tabular-nums ${
+                        className={`whitespace-nowrap font-sans text-[40px] font-bold leading-[1.15] tabular-nums ${
                           selectedReceipt.status === RECEIPT_STATUS.Voided
                             ? 'text-text-muted line-through'
                             : 'text-text-primary'
@@ -522,7 +522,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                         <AnimatedVnd value={selectedReceipt.amountVnd} />
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-sans text-xs font-medium text-text-secondary">
+                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-sans text-[13px] font-medium text-text-secondary">
                           {methodLabel(selectedReceipt.paymentMethod)}
                         </span>
                       </div>
@@ -532,26 +532,26 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
                     <hr className="my-4 border-t border-dashed border-white/[0.1]" />
 
                     {/* 2-Column Metadata Grid */}
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 font-sans text-[12px]">
+                    <dl className="grid grid-cols-2 gap-x-5 gap-y-4 font-sans text-[14px]">
                       <div className="flex flex-col gap-0.5">
-                        <dt className="text-xs text-text-muted">Học viên</dt>
+                        <dt className="text-[13px] text-text-muted">Học viên</dt>
                         <dd className="font-medium text-text-primary">
                           {selectedReceipt.memberName}
                         </dd>
-                        <dd className="font-sans text-xs tabular-nums text-text-muted">
+                        <dd className="font-sans text-[13px] tabular-nums text-text-muted">
                           {selectedReceipt.memberCode}
                         </dd>
                       </div>
 
                       <div className="flex flex-col gap-0.5">
-                        <dt className="text-xs text-text-muted">Ngày phát hành</dt>
+                        <dt className="text-[13px] text-text-muted">Ngày phát hành</dt>
                         <dd className="font-medium tabular-nums text-text-primary">
                           {formatDateVn(selectedReceipt.issuedAtIso)}
                         </dd>
                       </div>
 
                       <div className="col-span-2 flex flex-col gap-0.5">
-                        <dt className="text-xs text-text-muted">Nội dung thanh toán</dt>
+                        <dt className="text-[13px] text-text-muted">Nội dung thanh toán</dt>
                         <dd className="font-medium leading-[1.45] text-text-primary">
                           {selectedReceipt.itemDescription}
                         </dd>
@@ -559,7 +559,7 @@ export function MyReceiptsPage({ onNavigate, onLoggedOut }: MyReceiptsPageProps)
 
                       {selectedReceipt.collectorName ? (
                         <div className="col-span-2 flex flex-col gap-0.5">
-                          <dt className="text-xs text-text-muted">Người thu</dt>
+                          <dt className="text-[13px] text-text-muted">Người thu</dt>
                           <dd className="font-medium text-text-primary">
                             {selectedReceipt.collectorName}
                           </dd>

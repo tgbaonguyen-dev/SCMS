@@ -48,7 +48,7 @@ export function LoginForm({
     >
       {/* Header */}
       <div className="flex flex-col items-start gap-[6px]">
-        <h1 className="font-display text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-text-primary sm:text-[34px]">
+        <h1 className="font-sans text-[30px] font-bold leading-[1.2] tracking-[-0.02em] text-text-primary sm:text-[34px]">
           Đăng nhập
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.5] text-text-secondary">

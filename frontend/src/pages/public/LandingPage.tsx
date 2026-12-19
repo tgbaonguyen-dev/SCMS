@@ -181,7 +181,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="mt-6 flex max-w-[780px] flex-col items-start gap-[18px] lg:mt-12"
           >
-            <h1 className="flex flex-col font-display text-[36px] leading-[1.15] uppercase sm:text-[48px] lg:text-[56px]">
+            <h1 className="flex flex-col font-sans text-[36px] leading-[1.15] uppercase sm:text-[48px] lg:text-[56px]">
               <span className="font-bold text-text-primary sm:whitespace-nowrap">
                 TẬP LUYỆN ĐA MÔN
               </span>
@@ -261,7 +261,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                 key={sport.name}
                 type="button"
                 onClick={() => onNavigate(ROUTES.PUBLIC.CLASSES, { sport: sport.name })}
-                className="inline-flex cursor-pointer items-center gap-6 font-display text-[17px] font-bold tracking-[0.6px] text-text-secondary uppercase transition-colors hover:text-brand-orange sm:text-[19px]"
+                className="inline-flex cursor-pointer items-center gap-6 font-sans text-[17px] font-bold tracking-[0.6px] text-text-secondary uppercase transition-colors hover:text-brand-orange sm:text-[19px]"
               >
                 <span>{sport.name}</span>
                 <span aria-hidden="true" className="text-brand-orange/60">
@@ -277,7 +277,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       <section className="border-b border-border-divider px-6 py-[72px] lg:px-[80px]">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[36px]">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <h2 className="font-display text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
+            <h2 className="font-sans text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
               <span className="text-brand-orange">LỚP ĐANG MỞ</span> ĐĂNG KÝ
             </h2>
             <Button
@@ -332,7 +332,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                         </div>
 
                         {/* Tier 2: Class Name */}
-                        <h3 className="font-display text-[22px] font-bold leading-[1.25] text-text-primary">
+                        <h3 className="font-sans text-[22px] font-bold leading-[1.25] text-text-primary">
                           {cls.name}
                         </h3>
 
@@ -387,7 +387,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                             <span className="font-sans text-[11px] font-medium tracking-[0.4px] text-text-muted uppercase">
                               Học phí{cls.totalSessions > 0 ? ` · ${cls.totalSessions} buổi` : ''}
                             </span>
-                            <span className="font-display text-[24px] font-bold leading-tight tabular-nums text-text-primary">
+                            <span className="font-sans text-[24px] font-bold leading-tight tabular-nums text-text-primary">
                               {cls.priceVnd === 0 ? '0 ₫' : <AnimatedVnd value={cls.priceVnd} />}
                             </span>
                           </div>
@@ -413,7 +413,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       <section className="border-b border-border-divider bg-[#0a0a0a] px-6 py-[72px] lg:px-[80px]">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px]">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <h2 className="font-display text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
+            <h2 className="font-sans text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
               <span className="text-brand-orange">GÓI THÀNH VIÊN</span> TẠI KINETRA
             </h2>
             <Button
@@ -444,7 +444,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       <section className="border-b border-border-divider px-6 py-[72px] lg:px-[80px]">
         <div className="mx-auto flex max-w-[1280px] flex-col gap-[32px]">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <h2 className="font-display text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
+            <h2 className="font-sans text-[30px] font-bold leading-[1.2] text-text-primary uppercase sm:text-[38px]">
               <span className="text-brand-orange">HUẤN LUYỆN VIÊN</span> TẠI KINETRA
             </h2>
             <Button
@@ -480,7 +480,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
                   />
 
                   <div className="relative flex items-center justify-between gap-2 p-[22px]">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] bg-brand-orange font-display text-[14px] font-bold tabular-nums text-text-inverse">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-[3px] bg-brand-orange font-sans text-[14px] font-bold tabular-nums text-text-inverse">
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     {coach.reviewCount >= 3 && coach.avgRating !== null ? (
@@ -492,7 +492,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
                   <div className="relative flex flex-col gap-[8px] p-[24px]">
                     <span className="h-[3px] w-[32px] bg-brand-orange transition-all duration-300 group-hover:w-[56px]" />
-                    <h3 className="font-display text-[24px] font-bold italic uppercase text-text-primary">
+                    <h3 className="font-sans text-[24px] font-bold italic uppercase text-text-primary">
                       {coach.fullName}
                     </h3>
                     <p className="font-sans text-[13px] font-medium text-text-secondary">

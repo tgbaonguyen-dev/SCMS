@@ -505,7 +505,7 @@ Chỉ mục: `(membership_id)`.
 
 #### `check_ins`
 
-Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ để thống kê, không chặn ai (BR-13). Dùng ở UC10.
+Lượt vào trung tâm do Lễ tân bấm ghi nhận. Chỉ ghi cho tài khoản không bị khóa có gói còn hiệu lực hoặc đã đăng ký thành công lớp sắp khai giảng hay đang học (BR-13). Dùng ở UC10.
 
 | Cột | Kiểu | Khóa | Bắt buộc | Ghi chú |
 |---|---|---|:-:|---|

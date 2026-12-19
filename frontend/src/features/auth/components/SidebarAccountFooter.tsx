@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button'
 export interface SidebarAccountFooterProps {
   fullName: string
   email: string
@@ -30,11 +31,7 @@ export function SidebarAccountFooter({
 
       <div className="flex w-full flex-col gap-[6px]">
         {onChangePassword && (
-          <button
-            type="button"
-            onClick={onChangePassword}
-            className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-elevated px-[10px] py-[8px] font-sans text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange"
-          >
+          <Button variant="secondary" size="sm" fullWidth onClick={onChangePassword}>
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -47,15 +44,10 @@ export function SidebarAccountFooter({
               />
             </svg>
             <span>Đổi mật khẩu</span>
-          </button>
+          </Button>
         )}
 
-        <button
-          type="button"
-          onClick={onLogout}
-          disabled={isLoggingOut}
-          className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[4px] border border-border-default bg-bg-surface px-[10px] py-[8px] font-sans text-xs font-semibold text-text-primary transition-colors hover:border-brand-orange hover:bg-[rgba(255,122,0,0.12)] hover:text-brand-orange focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button variant="secondary" size="sm" fullWidth onClick={onLogout} disabled={isLoggingOut}>
           <svg
             aria-hidden="true"
             viewBox="0 0 24 24"
@@ -68,7 +60,7 @@ export function SidebarAccountFooter({
             />
           </svg>
           <span>{isLoggingOut ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>
-        </button>
+        </Button>
       </div>
     </div>
   )

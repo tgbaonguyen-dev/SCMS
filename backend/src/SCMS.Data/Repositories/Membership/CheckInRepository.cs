@@ -64,6 +64,9 @@ public class CheckInRepository : ICheckInRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public Task<bool> HasCurrentEnrollmentAsync(int memberId, CancellationToken ct = default)
+        => _db.CurrentEnrollments().AnyAsync(e => e.MemberId == memberId, ct);
+
     public void Add(CheckIn checkIn)
     {
         _db.CheckIns.Add(checkIn);

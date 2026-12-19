@@ -100,7 +100,7 @@ export function MembershipPlansPage({ onNavigate }: MembershipPlansPageProps) {
       {/* Interactive Accordion FAQ */}
       <section className="px-6 py-[64px] lg:px-[80px]">
         <div className="mx-auto flex max-w-[920px] flex-col gap-[24px]">
-          <h2 className="font-display text-[26px] font-bold tracking-[-0.02em] text-text-primary">
+          <h2 className="font-sans text-[26px] font-bold tracking-[-0.02em] text-text-primary">
             Câu hỏi thường gặp
           </h2>
           <div className="divide-y divide-white/[0.08] overflow-hidden rounded-[10px] border border-white/[0.09] bg-[#101013]">

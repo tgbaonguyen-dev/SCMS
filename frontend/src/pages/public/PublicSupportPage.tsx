@@ -72,7 +72,7 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
                     <span className="font-sans text-[11px] font-semibold tracking-[0.44px] text-brand-orange uppercase">
                       {topic.tag}
                     </span>
-                    <h2 className="font-display text-[19px] font-bold leading-[1.3] text-text-primary">
+                    <h2 className="font-sans text-[19px] font-bold leading-[1.3] text-text-primary">
                       {topic.title}
                     </h2>
                     <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
@@ -99,15 +99,15 @@ export function PublicSupportPage({ onNavigate }: PublicSupportPageProps) {
                   <span className="font-sans text-[12px] font-semibold tracking-[0.48px] text-brand-orange uppercase">
                     GỬI PHIẾU HỖ TRỢ TRỰC TUYẾN
                   </span>
-                  <h2 className="font-display text-[22px] font-bold leading-[1.25] uppercase text-text-primary">
-                    CẦN LỄ TÂN KIỂM TRA ĐƠN HOẶC LỚP HỌC?
+                  <h2 className="font-sans text-[22px] font-bold leading-[1.25] uppercase text-text-primary">
+                    CẦN HỖ TRỢ VỀ ĐƠN HÀNG HOẶC LỚP HỌC?
                   </h2>
                   <p className="font-sans text-[13px] leading-[1.6] text-text-secondary">
                     {isSupportQueueStaff
                       ? 'Bạn đang đăng nhập bằng tài khoản nhân sự vận hành. Mở hàng đợi phiếu hỗ trợ để tra cứu và phản hồi yêu cầu từ học viên.'
                       : isCoach
                         ? 'Bạn đang đăng nhập bằng tài khoản Huấn luyện viên. Quay về Cổng Huấn luyện viên để theo dõi lớp dạy và học viên.'
-                        : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ gắn với tài khoản và theo dõi phản hồi từ lễ tân.'}
+                        : 'Đăng nhập vào Cổng Học viên để gửi phiếu hỗ trợ và theo dõi phản hồi từ lễ tân hoặc quản lý.'}
                   </p>
 
                   <Button

@@ -303,7 +303,7 @@ Because #1-#3 belong to the early hours of today, a run is only valid between **
 do not matter to the shared specs (none reads the roster of this class, and in `test:all` the shared project runs first).
 
 Specs that change shared fixture data restore it: `coach-session-switch-safety.spec.ts` clears attendance/results of sessions 1-3
-before and after each test, `coach-ai-history-pagination.spec.ts` clears all AI rows around its tests.
+before and after each test.
 
 ## Rules
 

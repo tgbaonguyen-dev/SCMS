@@ -72,6 +72,7 @@ public static class DependencyInjection
         services.AddScoped<IEnrollmentService, EnrollmentService>();
 
         // Support services
+        services.AddSingleton<SupportTicketChanges>();
         services.AddScoped<ISupportTicketService, SupportTicketService>();
 
         // Public, Profiles & Notifications services

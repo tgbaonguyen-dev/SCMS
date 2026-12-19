@@ -312,7 +312,7 @@ function CheckoutScreen({
           >
             <div className="h-full rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md sm:p-7">
               <div className="flex flex-col gap-4">
-                <h2 className="font-display text-[20px] font-bold leading-[1.25] tracking-tight text-text-primary">
+                <h2 className="font-sans text-[20px] font-bold leading-[1.25] tracking-tight text-text-primary">
                   {preview.statusAfterPayment === 'Upcoming'
                     ? 'Chi tiết gói nối tiếp'
                     : 'Chi tiết gói thành viên'}
@@ -365,7 +365,7 @@ function CheckoutScreen({
                     <span className="shrink-0 whitespace-nowrap font-sans text-[13px] font-medium text-text-muted">
                       Tổng thanh toán
                     </span>
-                    <span className="whitespace-nowrap font-display text-[28px] font-bold leading-[1.2] tabular-nums text-brand-orange">
+                    <span className="whitespace-nowrap font-sans text-[28px] font-bold leading-[1.2] tabular-nums text-brand-orange">
                       <AnimatedVnd value={preview.plan.priceVnd} />
                     </span>
                   </div>
@@ -392,7 +392,7 @@ function CheckoutScreen({
             <div className="h-full rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md sm:p-7">
               <div className="flex h-full flex-col justify-between gap-5">
                 <div className="flex flex-col gap-3.5">
-                  <h2 className="font-display text-[20px] font-bold leading-[1.25] tracking-tight text-text-primary">
+                  <h2 className="font-sans text-[20px] font-bold leading-[1.25] tracking-tight text-text-primary">
                     Phương thức thanh toán
                   </h2>
                   {isMembershipPurchaseAvailable ? (

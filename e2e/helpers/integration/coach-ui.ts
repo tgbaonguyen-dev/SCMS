@@ -51,7 +51,7 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * The class filter of the Coach list screens (training plans, AI history). Its trigger has no label of its own, only the
+ * The class filter of the Coach list screens (training plans). Its trigger has no label of its own, only the
  * text "Lọc theo lớp:" next to it, so it is found through that text and the Select inside the same row.
  */
 export function classFilterSelect(page: Page): Locator {
@@ -61,21 +61,6 @@ export function classFilterSelect(page: Page): Locator {
 /** Option of the class filter for a class (the list shows the class name only). */
 export function classFilterOption(className: string): string {
   return className
-}
-
-/** Option of the AI request form's class list: "<name> (<n> HV…)". */
-export function aiClassOption(className: string): RegExp {
-  return new RegExp(`^${escapeRegExp(className)} \\(\\d+ HV`)
-}
-
-/** Option of the AI request form's member list: "<name> (<code>) — Đã/Chưa đồng ý AI". */
-export function aiMemberOption(memberName: string): RegExp {
-  return new RegExp(`^${escapeRegExp(memberName)} \\(`)
-}
-
-/** The "Kế hoạch đích" Select of an opened AI recommendation. */
-export function aiTargetPlanSelect(page: Page): Locator {
-  return selectTrigger(page, /Kế hoạch đích/)
 }
 
 /** "Cập nhật: <title> (v1 → v2)" option for an existing plan, found by its title. */

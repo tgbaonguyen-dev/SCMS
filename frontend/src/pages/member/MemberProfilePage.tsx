@@ -47,7 +47,6 @@ import { normalizePhoneNumber } from '@/lib/validation/phone'
 import { formatDateVn } from '@/utils/date'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
-import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface MemberProfilePageProps {
   onNavigate: (path: string, state?: Record<string, string>) => void
@@ -66,7 +65,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 /**
- * Screen: M02 · Hồ sơ của tôi (Thông tin, Liên hệ khẩn cấp, AI Consent, PAR-Q+)
+ * Screen: M02 · Hồ sơ của tôi (Thông tin, Liên hệ khẩn cấp, PAR-Q+)
  * UC07, UC08 (Modal M03) | Figma: 04 · Role — Member (36:105)
  */
 export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePageProps) {
@@ -295,7 +294,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
         className="flex flex-col justify-between gap-5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md lg:flex-row lg:items-center"
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.12] bg-[#0b0d12] font-display text-[26px] font-bold text-brand-orange">
+          <div className="relative flex h-[76px] w-[76px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.12] bg-[#0b0d12] font-sans text-[26px] font-bold text-brand-orange">
             {avatarUrl ? (
               <img
                 src={resolveUploadedImageUrl(avatarUrl)}
@@ -329,7 +328,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
               </p>
             )}
 
-            <h2 className="font-display text-[22px] font-bold text-text-primary">
+            <h2 className="font-sans text-[22px] font-bold text-text-primary">
               {profile.fullName}
             </h2>
           </div>
@@ -601,26 +600,6 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
                 <FieldError id="profile-em-phone" message={fieldErrors.emergencyContactPhone} />
               </div>
             </div>
-
-            {/* AI Consent (FR-1.6, FR-5.7, NFR-4) */}
-            <label className="flex cursor-pointer items-start gap-3 pt-1.5">
-              <Checkbox
-                name="aiConsent"
-                checked={aiConsent}
-                onChange={(e) => setAiConsent(e.target.checked)}
-                className="mt-[2px] h-[18px] w-[18px] shrink-0 accent-brand-orange"
-              />
-              <span className="flex flex-col gap-1 font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">
-                <span className="text-text-primary">
-                  Đồng ý dùng dữ liệu tập luyện cho gợi ý bài tập AI
-                </span>
-                <span>
-                  Cho phép Huấn luyện viên sử dụng chỉ số cơ thể và kết quả buổi tập đã ẩn danh để
-                  tạo gợi ý bài tập hỗ trợ. Khai báo sức khỏe PAR-Q+ và sinh hiệu tuyệt đối không
-                  bao giờ gửi cho AI.
-                </span>
-              </span>
-            </label>
           </fieldset>
         </form>
 
@@ -634,7 +613,7 @@ export function MemberProfilePage({ onNavigate, onLoggedOut }: MemberProfilePage
             <h3 className="font-sans text-xs font-semibold tracking-[0.06em] text-brand-orange uppercase">
               Email định danh
             </h3>
-            <p className="font-display text-[20px] leading-[1.25] font-bold break-all text-text-primary">
+            <p className="font-sans text-[20px] leading-[1.25] font-bold break-all text-text-primary">
               {profile.email}
             </p>
             <p className="font-sans text-[13px] leading-[1.5] font-medium text-text-secondary">

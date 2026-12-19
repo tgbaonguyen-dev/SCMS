@@ -7,7 +7,7 @@ import {
 } from '../helpers/auth.ts'
 
 const FORBIDDEN_SRS_PATTERN = /\b(FR-\d|BR-\d|NFR-\d|UC\d{2}|SCMS-\d)\b/
-const FORBIDDEN_SCREEN_PATTERN = /\((G\d{2}|C\d{2}|R\d{2}|M\d{2}|P\d{2}|X\d{2})\)/
+const FORBIDDEN_SCREEN_PATTERN = /\b[GCRMPXAD]\d{2}\b/
 
 test.describe('UI Copy, i18n & Formatting Cleanup', () => {
   test('Public Landing page hides SRS and screen codes', async ({ page }) => {
@@ -63,9 +63,9 @@ test.describe('UI Copy, i18n & Formatting Cleanup', () => {
 
     for (const path of [
       '/coach/sessions',
+      '/coach/sessions?classId=11&sessionId=98',
       '/coach/plans',
       '/coach/member-profile',
-      '/coach/ai-recommendations',
     ]) {
       await page.goto(path)
       await expect(page.getByRole('heading').first()).toBeVisible({ timeout: 10000 })

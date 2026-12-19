@@ -1,5 +1,6 @@
 import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
+import { ManagementDialog } from '@/components/management/ManagementDialog'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { motion } from 'motion/react'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
@@ -149,42 +150,31 @@ function cleanMeasurementNote(note?: string): string | null {
   return trimmed
 }
 
+/** The unit sits in the row label, so the value cells hold the number only. */
 const MEASUREMENT_TABLE_ROWS: ReadonlyArray<{
   label: string
+  unit?: string
   format: (rec: BodyMeasurementRecord) => string | null
 }> = [
-  { label: 'Cân nặng', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg} kg` : null) },
-  { label: 'Chiều cao', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm} cm` : null) },
+  { label: 'Cân nặng', unit: 'kg', format: (rec) => (rec.weightKg !== undefined ? `${rec.weightKg}` : null) },
+  { label: 'Chiều cao', unit: 'cm', format: (rec) => (rec.heightCm !== undefined ? `${rec.heightCm}` : null) },
   { label: 'BMI', format: (rec) => (rec.bmi !== undefined ? rec.bmi.toFixed(1) : null) },
-  { label: '% Mỡ', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}%` : null) },
-  {
-    label: 'Cơ xương',
-    format: (rec) => (rec.skeletalMuscleKg !== undefined ? `${rec.skeletalMuscleKg} kg` : null),
-  },
-  {
-    label: 'Mỡ nội tạng',
-    format: (rec) => (rec.visceralFat !== undefined ? `${rec.visceralFat}` : null),
-  },
-  { label: 'BMR', format: (rec) => (rec.bmrKcal !== undefined ? `${rec.bmrKcal} kcal` : null) },
-  { label: 'Eo', format: (rec) => (rec.waistCm !== undefined ? `${rec.waistCm} cm` : null) },
-  { label: 'Hông', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm} cm` : null) },
-  {
-    label: 'WHR',
-    format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null),
-  },
-  { label: 'Ngực', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm} cm` : null) },
-  { label: 'Bắp tay', format: (rec) => (rec.bicepCm !== undefined ? `${rec.bicepCm} cm` : null) },
-  { label: 'Đùi', format: (rec) => (rec.thighCm !== undefined ? `${rec.thighCm} cm` : null) },
-  {
-    label: 'Nhịp tim nghỉ',
-    format: (rec) => (rec.restingHr !== undefined ? `${rec.restingHr} bpm` : null),
-  },
+  { label: 'Mỡ cơ thể', unit: '%', format: (rec) => (rec.bodyFatPct !== undefined ? `${rec.bodyFatPct}` : null) },
+  { label: 'Cơ xương', unit: 'kg', format: (rec) => (rec.skeletalMuscleKg !== undefined ? `${rec.skeletalMuscleKg}` : null) },
+  { label: 'Mỡ nội tạng', format: (rec) => (rec.visceralFat !== undefined ? `${rec.visceralFat}` : null) },
+  { label: 'BMR', unit: 'kcal', format: (rec) => (rec.bmrKcal !== undefined ? `${rec.bmrKcal}` : null) },
+  { label: 'Eo', unit: 'cm', format: (rec) => (rec.waistCm !== undefined ? `${rec.waistCm}` : null) },
+  { label: 'Hông', unit: 'cm', format: (rec) => (rec.hipCm !== undefined ? `${rec.hipCm}` : null) },
+  { label: 'WHR', format: (rec) => (rec.waistHipRatio !== undefined ? rec.waistHipRatio.toFixed(2) : null) },
+  { label: 'Ngực', unit: 'cm', format: (rec) => (rec.chestCm !== undefined ? `${rec.chestCm}` : null) },
+  { label: 'Bắp tay', unit: 'cm', format: (rec) => (rec.bicepCm !== undefined ? `${rec.bicepCm}` : null) },
+  { label: 'Đùi', unit: 'cm', format: (rec) => (rec.thighCm !== undefined ? `${rec.thighCm}` : null) },
+  { label: 'Nhịp tim nghỉ', unit: 'bpm', format: (rec) => (rec.restingHr !== undefined ? `${rec.restingHr}` : null) },
   {
     label: 'Huyết áp',
+    unit: 'mmHg',
     format: (rec) =>
-      rec.systolicBp !== undefined && rec.diastolicBp !== undefined
-        ? `${rec.systolicBp}/${rec.diastolicBp} mmHg`
-        : null,
+      rec.systolicBp !== undefined && rec.diastolicBp !== undefined ? `${rec.systolicBp}/${rec.diastolicBp}` : null,
   },
 ]
 
@@ -345,6 +335,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
   const [dateRange, setDateRange] = useState<DateRangeKey>('all')
   const [hoveredPointIdx, setHoveredPointIdx] = useState<number | null>(null)
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [viewingNote, setViewingNote] = useState<string | null>(null)
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null)
   const [form, setForm] = useState<MeasurementFormState>(() =>
     createEmptyForm(env.useMockApi ? INITIAL_MEASUREMENTS[0]?.heightCm : undefined),
@@ -797,7 +788,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
             <span className={`font-sans text-[11px] font-semibold tracking-[0.06em] uppercase ${highlight ? 'text-brand-orange' : 'text-text-muted'}`}>
               {label}
             </span>
-            <p className={`whitespace-nowrap font-display text-[28px] font-bold tabular-nums ${highlight ? 'text-brand-orange' : 'text-text-primary'}`}>
+            <p className={`whitespace-nowrap font-sans text-[28px] font-bold tabular-nums ${highlight ? 'text-brand-orange' : 'text-text-primary'}`}>
               {value !== undefined ? <AnimatedNumber value={value} decimals={decimals} suffix={suffix} /> : '—'}
             </p>
           </div>
@@ -988,7 +979,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
               <span className="font-sans text-[11px] font-semibold tracking-[0.06em] text-brand-orange uppercase">
                 Nhập ít nhất một chỉ số
               </span>
-              <h2 className="mt-0.5 font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="mt-0.5 font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 {editingRecordId ? 'Chỉnh sửa lần đo (trong 24h)' : 'Ghi nhận lần đo mới'}
               </h2>
             </div>
@@ -1163,11 +1154,11 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                   ))}
                 </div>
 
-                {/* Group 4: Vitals (never sent to AI — FR-5.7) */}
+                {/* Group 4: Vitals */}
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                   <div className="flex flex-col gap-1">
                     <label htmlFor="bm-hr" className="font-sans text-[12px] font-medium text-text-secondary">
-                      Nhịp tim nghỉ (bpm · không gửi AI)
+                      Nhịp tim nghỉ (bpm)
                     </label>
                     <input
                       id="bm-hr"
@@ -1245,7 +1236,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
       {/* Measurement History Table (UC50) */}
       <section className="flex flex-col gap-3.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-6 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+          <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
             Lịch sử các lần đo ({sortedRecords.length})
           </h2>
           <span className="font-sans text-[12px] text-text-muted">
@@ -1315,7 +1306,7 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                           scope="row"
                           className="sticky left-0 z-10 whitespace-nowrap bg-[#0b0d12] px-4 py-3 text-left font-medium text-text-secondary"
                         >
-                          {row.label}
+                          {row.unit ? `${row.label} (${row.unit})` : row.label}
                         </th>
                         {pageRows.map((rec) => {
                           const value = row.format(rec)
@@ -1346,10 +1337,13 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
                               className="min-w-36 max-w-40 whitespace-normal wrap-anywhere text-right text-text-secondary"
                             >
                               {note && note.length > 48 ? (
-                                <details>
-                                  <summary className="cursor-pointer">Xem ghi chú</summary>
-                                  <p className="mt-2 text-left">{note}</p>
-                                </details>
+                                <button
+                                  type="button"
+                                  className="cursor-pointer text-brand-orange underline underline-offset-4"
+                                  onClick={() => setViewingNote(note)}
+                                >
+                                  Xem ghi chú
+                                </button>
                               ) : note ?? '—'}
                             </td>
                           )
@@ -1405,6 +1399,12 @@ export function HealthMetricsPage({ onNavigate, onLoggedOut }: HealthMetricsPage
         onConfirm={handleConfirmDelete}
         onCancel={() => setRecordToDelete(null)}
       />
+
+      {viewingNote !== null && (
+        <ManagementDialog size="compact" title="Ghi chú lần đo" onClose={() => setViewingNote(null)}>
+          <p className="whitespace-pre-wrap wrap-anywhere text-sm leading-relaxed text-text-primary">{viewingNote}</p>
+        </ManagementDialog>
+      )}
     </MemberPortalLayout>
   )
 }

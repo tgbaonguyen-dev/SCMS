@@ -25,4 +25,5 @@ public sealed record MemberDetailRow(
     string MembershipStatus,
     DateOnly? MembershipEndDate,
     List<MemberActiveClassRow> ActiveClasses,
+    bool HasActiveMembership,
     int? CurrentMembershipId = null);

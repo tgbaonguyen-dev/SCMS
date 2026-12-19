@@ -235,7 +235,7 @@ export function DetailPanelSkeleton({
 }
 
 /**
- * Stacked list rows shimmer (Notifications, Support Queue, AI History, Version History).
+ * Stacked list rows shimmer (Notifications, Support Queue, Version History).
  */
 export function ListRowsSkeleton({
   rows = 4,

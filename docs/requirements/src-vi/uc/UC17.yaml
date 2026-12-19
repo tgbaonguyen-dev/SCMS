@@ -60,6 +60,7 @@ rules:
   - Học viên chỉ xem phiếu của mình.
   - Trạng thái đi một chiều Mới → Đang xử lý → Đã xong, cho phép bỏ qua Đang xử lý để đóng trực tiếp Mới → Đã xong nếu phiếu đã có (hoặc nhập kèm) ít nhất một phản hồi; không bắt buộc nhập thêm phản hồi mới nếu phiếu đã có phản hồi trước đó. Đã xong là trạng thái cuối, không sửa được, người tạo có thể tạo phiếu mới.
   - Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.
+  - Danh sách phiếu và nội dung phiếu đang mở tự cập nhật khi có phản hồi hoặc thay đổi trạng thái, theo phạm vi được phép xem. Giữ nội dung đang soạn khi nhận phản hồi mới.
 data:
   - [Ảnh minh chứng, Khi tạo phiếu, Không, "Tối đa 3 ảnh JPG, PNG hoặc WebP, 5 MB mỗi ảnh", may-tap.jpg]
   - [Loại, "", Có, "Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất hoặc Khác", Cơ sở vật chất]

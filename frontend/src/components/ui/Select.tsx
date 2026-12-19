@@ -227,7 +227,7 @@ export function Select({
         className={cn(
           'min-h-10 min-w-0 px-3 py-2 text-sm',
           className,
-          'group inline-flex cursor-pointer items-center justify-between gap-2.5 rounded-[7px] border border-white/[0.1] bg-[#111113] text-left font-sans text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-white/[0.2] hover:bg-[#161619] focus:border-brand-orange/80 focus:outline-none focus-visible:border-brand-orange/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/20 data-[popup-open]:border-brand-orange/75 data-[popup-open]:bg-[#161619] data-[popup-open]:ring-2 data-[popup-open]:ring-brand-orange/15 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-danger',
+          'group inline-flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-border-strong bg-bg-surface text-left font-sans text-text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-[border-color,background-color,box-shadow] duration-150 hover:border-text-muted hover:bg-bg-elevated focus:border-brand-orange/80 focus:outline-none focus-visible:border-brand-orange/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/20 data-[popup-open]:border-brand-orange/75 data-[popup-open]:bg-bg-elevated data-[popup-open]:ring-2 data-[popup-open]:ring-brand-orange/15 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-status-danger',
         )}
       >
         <span className="min-w-0 flex-1 truncate">

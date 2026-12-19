@@ -61,7 +61,6 @@ test.describe('QA UI Gaps Polish (UI-01 to UI-06)', () => {
 
     // Filter to find newly created equipment and delete it
     await page.getByRole('searchbox', { name: 'Tìm thiết bị' }).fill(tempName)
-    await page.getByRole('button', { name: 'Tìm', exact: true }).click()
     const tempRow = page.locator('tbody tr').filter({ hasText: tempName }).first()
     await expect(tempRow).toBeVisible({ timeout: 10000 })
 

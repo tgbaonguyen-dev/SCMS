@@ -1,5 +1,6 @@
 import { filterRow } from '@/components/ui/PortalFilters'
 import { TicketImages } from '@/features/support/components/TicketImages'
+import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { useCallback, useRef, useState, type FormEvent, type Ref } from 'react'
 import { motion } from 'motion/react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
@@ -11,6 +12,7 @@ import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { Button } from '@/components/ui/Button'
 import { DetailPanelSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { MANAGEMENT_PAGE_SIZE, type ManagementResource } from '@/features/management/managementQuery'
+import { useTicketChanges } from '@/features/support/hooks/useTicketChanges'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
   getSupportTicketDetailApi,
@@ -157,7 +159,7 @@ function TicketDetailContent({
         </p>
         <TicketStatus code={ticket.status} />
       </div>
-      <h2 className="break-words font-display text-[20px] font-bold tracking-[-0.01em]">{ticket.title}</h2>
+      <h2 className="break-words font-sans text-[20px] font-bold tracking-[-0.01em]">{ticket.title}</h2>
       <dl className="grid gap-1 text-sm text-text-secondary">
         <div>
           <dt className="inline whitespace-nowrap">Người đứng tên </dt>
@@ -238,7 +240,7 @@ function TicketDetailContent({
       )}
 
       <section className="space-y-3 border-t border-white/[0.07] pt-4" aria-label="Lịch sử phản hồi">
-        <h3 className="font-display text-[16px] font-bold tracking-[-0.01em]">Lịch sử phản hồi</h3>
+        <h3 className="font-sans text-[16px] font-bold tracking-[-0.01em]">Lịch sử phản hồi</h3>
         {!ticket.replies?.length && <p className="text-sm text-text-secondary">Chưa có phản hồi.</p>}
         <ul className="space-y-3">
           {ticket.replies?.map((reply) => (
@@ -354,7 +356,10 @@ export function SupportQueuePage() {
   const [status, setStatus] = useState('')
   const [category, setCategory] = useState('')
   const [page, setPage] = useState(1)
-  const [selectedId, setSelectedId] = useState<number>()
+  const [selectedId, setSelectedId] = useState<number | undefined>(() => {
+    const fromLink = readTicketParam()
+    return fromLink ? Number(fromLink) : undefined
+  })
   const detailRef = useRef<HTMLElement>(null)
   const load = useCallback(
     (signal: AbortSignal) =>
@@ -369,7 +374,7 @@ export function SupportQueuePage() {
       ),
     [status, category, page],
   )
-  const { resource, retry } = useManagementQuery(load)
+  const { resource, retry, refresh: refreshList } = useManagementQuery(load)
   const data = resource.status === 'ready' ? resource.data : undefined
   const loadDetail = useCallback(
     (signal: AbortSignal) => getSupportTicketDetailApi(selectedId!, signal),
@@ -393,9 +398,10 @@ export function SupportQueuePage() {
   }
 
   function refresh() {
-    retry()
-    if (selectedId !== undefined) detail.retry()
+    refreshList()
+    if (selectedId !== undefined) detail.refresh()
   }
+  useTicketChanges(refresh)
 
   return (
     <>

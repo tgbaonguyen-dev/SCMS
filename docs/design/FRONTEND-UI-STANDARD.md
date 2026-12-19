@@ -1,302 +1,148 @@
-# Chuẩn Giao diện & Mẫu Code Frontend Dùng Chung (Kinetra / SCMS)
+# Chuẩn giao diện frontend Kinetra
 
-> **Phạm vi áp dụng:** Bắt buộc cho mọi thành viên Frontend (**My**, **Hải**) và mọi AI coding agent khi sửa hoặc tạo mới bất kỳ màn hình nào trong `frontend/`.
-> **Liên kết Jira:** Phần dựng nền tảng code dùng chung thuộc **`SCMS-75`**. Toàn bộ các task **`SCMS-76`–`SCMS-81`** và các màn hình mới (`C01`–`C02`, `R01`–`R05`, `G10`–`G14`) bắt buộc import lại từ bộ chuẩn này — **không tự viết kiểu bảng, modal, tab, ô ngày/giờ hay formatter riêng theo từng màn**.
+Áp dụng cho các cổng Quản lý, Huấn luyện viên, Lễ tân và Học viên. Dùng bộ token và thành phần chung của React, Tailwind CSS v4 và Base UI. Dùng Lucide cho biểu tượng, Sonner cho thông báo, Recharts cho biểu đồ và thành phần lịch của dự án cho lịch nghiệp vụ.
 
----
+## Màu và chữ
 
-## 1. Hệ Token Màu sắc, Bề mặt & Dark Mode (`tokens.css` & `index.css`)
+Token được khai báo trong `frontend/src/styles/tokens.css`. `frontend/src/index.css` đặt `color-scheme: dark` và kiểu focus bàn phím cho điều khiển tương tác.
 
-### 1.1. Bảng Token chuẩn (1 hệ giao diện duy nhất cho cả 4 cổng)
-
-Mọi bề mặt và đường viền trong `frontend/src/styles/tokens.css` (`@theme`) phải dùng đúng hệ thống dưới đây — chấm dứt tình trạng 2 hệ giao diện đánh nhau (màn `#14161b` trầm vs màn nền trong suốt + viền trắng `#ffffff`):
-
-| Vai trò | CSS Token | Giá trị chuẩn | Cách dùng |
-|---|---|---|---|
-| Nền trang chính | `--color-bg-canvas` | `#080808` | Nền gốc `body` |
-| Nền thanh bên | `--color-bg-sidebar` | `#0a0a0a` | `DashboardLayout` sidebar & mobile topbar |
-| Nền form / modal | `--color-bg-surface` | `#121212` | Input, Select, Textarea, khung `Modal` |
-| **Nền thẻ & bảng** | **`--color-bg-card` / `--color-bg-table`** | **`#14161b`** | **Mọi `SurfaceCard` và `<tbody>` bảng dữ liệu (đặc, không trong suốt)** |
-| **Nền tiêu đề bảng** | **`--color-bg-table-head`** | **`#1d2128`** | **Mọi `<thead>` và thanh phân trang đáy bảng** |
-| Nền nổi / hover | `--color-bg-elevated` | `#1e1c1a` | Mục đang chọn trên sidebar, nút phụ, skeleton |
-| **Viền mặc định** | **`--color-border-default`** | **`#262626`** | **BẮT BUỘC khai báo trong `tokens.css` (thiếu token này khiến Tailwind rơi về viền trắng `#ffffff`)** |
-| Viền phân cách | `--color-border-divider` | `#262626` | Đường kẻ giữa các dòng bảng / khu vực |
-| Viền nhấn / ô nhập | `--color-border-strong` | `#3d3d3d` | Input, Select, Modal khung ngoài, nút `secondary` |
-| Màu nhấn thương hiệu | `--color-brand-orange` | `#ff7a00` | Nút chính, tab đang chọn, đường viền focus |
-| Chữ trên nền cam | `--color-text-inverse` | `#080808` | **MỌI chữ đặt trên `bg-brand-orange`** |
-| Chữ chính / phụ / mờ | `--color-text-primary` / `-secondary` / `-muted` | `#ffffff` / `#c8c8c8` / `#949494` | Phân cấp nội dung |
-| Màu trạng thái | `--color-status-success` / `-warning` / `-danger` / `-info` | `#38d173` / `#f5ad24` / `#f04747` / `#479efa` | Badge, Toast, cảnh báo |
-
-### 1.2. Luật nền tảng trong `frontend/src/index.css` (`@layer base`)
-
-1. **Dark mode native:** Bắt buộc đặt `:root { color-scheme: dark; }` để thanh cuộn, checkbox, radio, select và popup trình duyệt không hiện nền trắng chói.
-2. **Checkbox & Radio:** `input[type='checkbox'], input[type='radio'] { accent-color: var(--color-brand-orange); }`.
-3. **Con trỏ chuột:** Mọi nút/tab đang bật (`button:not(:disabled)`, `[role='button']`, `[role='tab']`) phải có `cursor: pointer`.
-4. **Focus bàn phím (WCAG):** Mọi phần tử tương tác (`button`, `input`, `select`, `textarea`, `a`) phải có vòng focus rõ khi dùng phím Tab: `outline: 2px solid var(--color-brand-orange); outline-offset: 2px;`. **Không** dùng `focus:outline-none` mà không kèm `focus-visible:outline-2` hoặc `focus-visible:ring-2`.
-5. **Tương phản WCAG AA trên nền cam:** Nền `#ff7a00` đi với chữ trắng `#ffffff` chỉ đạt tỷ lệ `2.61:1` (rớt chuẩn `4.5:1`). **Bắt buộc** dùng chữ đen `text-text-inverse` (`#080808`, đạt `8.3:1`) cho mọi nút primary, tab đang chọn, pill đang chọn và badge số lượng màu cam.
-
----
-
-## 2. Bộ Component Dùng Chung (`@/components/ui`) — Thiết kế cho `SCMS-75`
-
-Toàn bộ component nền tảng đặt trong `frontend/src/components/ui/` và export qua `frontend/src/components/ui/index.ts`. Khi làm màn hình mới hoặc sửa màn cũ, **chỉ import từ bảng dưới**:
-
-| Nhu cầu trên màn hình | Component chuẩn (`@/components/ui`) | Quy ước thiết kế bắt buộc |
+| Vai trò | Utility Tailwind | Giá trị |
 |---|---|---|
-| Logo thương hiệu | `BrandLogo` | 1 bản duy nhất (`⚡ Kinetra`, font `Chakra Petch`), dùng chung ở Navbar, Sidebar, Login, Register, 404. |
-| Tiêu đề trang cổng | `PageHeader` | `title`, `description?`, `actions?`, `meta?`. Thay thế mọi header tự viết. Không gắn `(G01)`, `(C03)` vào tiêu đề. |
-| Thẻ nội dung / KPI / Lưới thẻ | `SurfaceCard` | Nền đặc `bg-bg-card` (`#14161b`), viền `border-border-default` (`#262626`), dùng `flex flex-col` với `footer` gắn `mt-auto` để **chân nút luôn thẳng hàng** trên mọi lưới card (M04, G05, G09, R08). |
-| Bảng dữ liệu | `DataTable`, `DataTableRow`, `DataTableCell`, `DataTableEmptyState`, `DataTablePagination` | Dùng chung cho **cả 4 cổng** (`bg-bg-table` `#14161b`, `thead` `bg-bg-table-head` `#1d2128`, viền `#262626`, `overflow-x-auto` chống tràn ngang). Cột số/tiền bật `tabular-nums text-right`. `DataTableEmptyState` xử lý đủ 4 trạng thái `loading` (skeleton) / `empty` (kèm `Xóa bộ lọc` hoặc CTA) / `error` (kèm `Thử lại`) / `unavailable`. |
-| Huy hiệu trạng thái | `StatusBadge` | Pill bo tròn có chấm màu semantic (`success`, `warning`, `danger`, `info`, `orange`, `neutral`), font `text-xs` (`12px`), lấy nhãn + màu từ `@/utils/enumLabels`. |
-| Tab & Bộ lọc nhanh | `Tabs`, `FilterPills` | `Tabs` dùng `role="tablist"`/`role="tab"`, `FilterPills` dùng `role="group"`/`aria-pressed`. Mục đang chọn **bắt buộc** `bg-brand-orange text-text-inverse font-semibold`. |
-| Hộp thoại chuẩn | `Modal` | Render qua `createPortal(..., document.body)` ở **`z-40`** (luôn nằm **dưới** `ToastProvider` `z-50` — **cấm** dùng `<dialog>.showModal()` vì Top Layer đè mất Toast). Luôn có tiêu đề `h2`, nút đóng `×` góc phải tối thiểu `36×36px` (`aria-label="Đóng hộp thoại"`), 1 listener `Escape` duy nhất (`stopImmediatePropagation`), khóa cuộn `body` và trả focus khi đóng. |
-| Hộp thoại xác nhận xóa / hủy | `ConfirmDestructiveModal` | Đặt ở **`z-[45]`** (trên `Modal` `z-40`, dưới `Toast` `z-50`), hỗ trợ phím `Escape`. Bắt buộc nêu rõ hành động không hoàn tác và nút xác nhận dùng động từ cụ thể (`Xóa kế hoạch`, `Hủy đơn`). |
-| Chọn ngày (`dd/mm/yyyy`) | `DateField` | **Thay thế 100% `<input type="date">`** (22 vị trí). Hiển thị & nhập dạng **`dd/mm/yyyy`**, kèm lịch popup dark-mode (tiêu đề `Tháng M/YYYY`, thứ `T2`–`CN`, hỗ trợ `min`/`max`, nút `Hôm nay`/`Xóa`), giá trị state & gửi API là ISO `YYYY-MM-DD`. |
-| Chọn giờ 24h (`HH:mm`) | `TimeField` | **Thay thế 100% `<input type="time">`** (14 vị trí ở `G17` và form lịch). Chỉ dùng định dạng **24 giờ `HH:mm`** (`05:30`, `21:00`), tuyệt đối không hiện `AM/PM`. |
-| Nút bấm | `Button` | 4 biến thể: `primary` (cam chữ đen), `secondary`, `ghost`, `danger` (đỏ). Kích thước `md` (mặc định) và `sm` (`min-h-[36px]`). |
-| Ô nhập liệu | `TextField`, `SelectField`, `TextareaField`, `CurrencyInput`, `OtpInput` | Đồng bộ 1 style viền `border-border-strong` + nền `bg-bg-surface` + báo lỗi `role="alert"`. `TextareaField` có bộ đếm `N / maxLength`. `CurrencyInput` tự ngăn cách nghìn `1.690.000` + hậu tố `₫` và trả về số nguyên VND (`number \| null`). |
-| Vùng rỗng / Lỗi ngoài bảng | `EmptyState` | Dùng cho biểu đồ, danh sách thẻ, dashboard (như `G15`, `M01`, `C01`, `R01`) — không bao giờ để khung đen trống trơn không có giải thích. |
+| Nền trang, nền sidebar | `bg-bg-canvas`, `bg-bg-sidebar` | `#080808`, `#0a0a0a` |
+| Nền điều khiển | `bg-bg-surface` | `#121212` |
+| Thẻ, bảng | `bg-bg-card`, `bg-bg-table` | `#14161b` |
+| Đầu bảng và phân trang | `bg-bg-table-head` | `#1d2128` |
+| Viền thẻ và phân cách | `border-border-default`, `border-border-divider` | `#262626` |
+| Viền điều khiển | `border-border-strong` | `#3d3d3d` |
+| Nút chính và focus | `bg-brand-orange`, `outline-brand-orange` | `#ff7a00` |
+| Chữ trên nền cam | `text-text-inverse` | `#080808` |
+| Chữ chính, phụ, mờ | `text-text-primary`, `text-text-secondary`, `text-text-muted` | `#ffffff`, `#c8c8c8`, `#949494` |
+| Trạng thái | `status-success`, `status-warning`, `status-danger`, `status-info` | `#38d173`, `#f5ad24`, `#f04747`, `#479efa` |
 
-### 2.1. Chuẩn Sidebar & Responsive Layout (`DashboardLayout` & `SidebarAccountFooter`)
+Dùng Be Vietnam Pro (`font-sans`) cho tiêu đề nghiệp vụ, điều hướng, bảng, form và số liệu. Chỉ giữ Chakra Petch (`font-display`) cho logo Kinetra và khẩu hiệu thương hiệu; không dùng cho tiêu đề trang, bảng hay số liệu. `font-mono` được trỏ về Be Vietnam Pro, không có font thứ ba và không tự khai báo `font-family` ở từng màn hình.
 
-- **Desktop (`>= 1024px`, `lg:`):**
-  - Sidebar rộng `248px`, cố định `lg:sticky lg:top-0 lg:h-screen lg:overflow-hidden`.
-  - Brand header ghim trên, `<nav>` cuộn độc lập (`min-h-0 flex-1 overflow-y-auto`), `SidebarAccountFooter` ghim đáy (chứa `Đổi mật khẩu` và `Đăng xuất` dạng nút rõ ràng cao `≥ 36px`).
-  - Nhóm menu có từ 2 mục trở lên dùng dạng gập/mở (`accordion`, tự mở nhóm chứa route hiện tại).
-- **Mobile & Tablet (`< 1024px`):**
-  - **Không** đổ nguyên khối sidebar chiếm hết màn hình đầu tiên.
-  - Thu gọn thành **Mobile Topbar** cao `56px` (`h-14`, nút hamburger `≥ 36×36px` `aria-label="Mở menu điều hướng"` + `BrandLogo` gọn + tên cổng).
-  - Bấm hamburger mở **Slide-over Drawer** (`z-40`) có nền mờ `bg-black/70`; bấm mục menu, bấm backdrop hoặc nhấn `Escape` tự đóng drawer.
-- **Không tràn ngang:** Mọi trang ở `390px`, `768px`, `1280px`, `1440px` phải giữ `document.documentElement.scrollWidth <= window.innerWidth`.
+| Nội dung | Utility và kích thước | Độ đậm và chiều cao dòng |
+|---|---|---|
+| Tiêu đề trang | `text-page-heading`, 28px | 700, 1.25 |
+| Tiêu đề khu vực, hộp thoại | `text-section-heading`, 20px | 600, từ 1.25 |
+| KPI | `text-kpi`, 30px | 700, 1.2, `tabular-nums` |
+| Nội dung, ô bảng, điều khiển | `text-sm`, 14px | 400–600, từ 1.5 |
+| Chữ phụ, nhãn trạng thái | `text-xs` hoặc 13px | Từ 1.5 |
 
----
+Dùng nút và điều khiển cao tối thiểu 40px, nút `size="sm"` và nút biểu tượng 36px. Bo 8px cho điều khiển và 12px cho thẻ, bảng và hộp thoại. Cách các khu vực 24px. Cách các trường liên quan 12–16px.
 
-## 3. Chuẩn Utilities & Nguồn Enum Duy Nhất (`@/utils`)
+## Thành phần và đường dẫn import
 
-### 3.1. Ngày giờ — Khóa cứng múi giờ Việt Nam (`frontend/src/utils/date.ts`)
+| Thành phần | Import | Props và cách dùng |
+|---|---|---|
+| `PageHeader` | `@/components/ui` | `title`, `description?`, `actions?`, `className?`. `ManagementHeading` nhận `action` và dùng lại `PageHeader`. |
+| `SurfaceCard` | `@/components/ui` | Thẻ `section` nhận các thuộc tính HTML, kể cả `aria-labelledby`. Dùng cho biểu đồ, thông tin và nhóm hành động. |
+| `Button` | `@/components/ui` | `variant="primary" \| "secondary" \| "ghost" \| "danger"`, `size="md" \| "sm"`, `fullWidth?`, `isLoading?`, `loadingText?`. Mặc định `type="button"`. |
+| `TextField` | `@/components/ui` | `label`, `error?`, `rightAdornment?` và thuộc tính của input. `type="date"` dùng `DatePicker`. |
+| `Select` | `@/components/ui` | `value`, `onValueChange(value)` hoặc `onChange(event)`, `options` hoặc các thẻ `option`, `disabled`, `required`, nhãn qua `id` hoặc ARIA. |
+| `DatePicker`, `TimeField` | `@/components/ui` | Nhập ngày và giờ theo quy ước bên dưới. |
+| `ManagementTable`, `ManagementTableState`, `ManagementPagination` | `@/components/management/ManagementTable` | Phân trang cỡ cố định 10 dòng, không có ô chọn dòng mỗi trang; có ô nhập số trang (Enter hoặc rời ô để nhảy, vượt trang cuối thì lấy trang cuối). Bảng có `label`, `headers`, `busy?`, `footer?`, `stickyActions?`, `columnSorts?`, `sort?` và các dòng. Thành phần trạng thái nhận `columns`, `resource`, `unavailable`, `empty`, `onRetry?`, `onClear?`. |
+| `TableIconAction`, `TableActionGroup`, `ManagementFilters` | `@/components/management/ManagementTable` | Nút biểu tượng nhận `label`, `icon`, `tone?` và thuộc tính nút. Nhóm lọc nhận `label`, `options`, `value`, `onChange`, và dùng `aria-pressed`. |
+| `PaginatedRows` | `@/components/management/PaginatedRows` | Nhận tập `rows` đầy đủ, render qua `children(visibleRows)`. `resetKey` đặt lại trang khi thay đổi bộ lọc. `fixedPageSize` phù hợp với nơi có cỡ trang cố định. Thanh phân trang luôn hiển thị khi có dữ liệu, kể cả khi chỉ có một trang. `searchText(row)` bật ô tìm không phân biệt hoa thường và dấu (qua `normalizeSearch`), `sorts` (`{key,label,compare}`, mục đầu là mặc định) bật sắp xếp, `sortInHeaders` chuyển sắp xếp lên tiêu đề cột của bảng; cả hai chạy trên toàn bộ tập trước khi chia trang. |
+| `ListToolbar`, `SearchField`, `SortControl`, `ToolbarField`, `StatusFilter` | `@/components/management/*` | `ListToolbar` là một form chứa toàn bộ khu vực tìm kiếm, lọc và sắp xếp của một danh sách: `label`, `placeholder`, `searchText`, `onSearchText`, `onSubmit`, `onClear`, `children` (các bộ lọc), và tùy chọn `sort`, `instant`, `isFiltered`, `resultCount`, `tabs`, `error`, `submitLabel`, `submitDisabled`, `searchMaxLength`, `noSearch` cùng các `data-testid` cho tìm kiếm, nút gửi và nút xóa. Các màn danh mục cũ dùng cùng thành phần qua tên `CatalogFilterBar`; `BillingFilters` của Lễ tân là lớp bọc mỏng quanh nó. `ToolbarField` đặt tên hiển thị phía trên một bộ lọc. `StatusFilter` hiện từng trạng thái thành nút khi có tối đa 3 lựa chọn và thành danh sách thả xuống khi nhiều hơn, nhãn "Tất cả" suy ra từ `title`. |
+| `ManagementDialog` | `@/components/management/ManagementDialog` | `title`, `onClose`, `size?`, `description?`, `footer?`. Hộp thoại giữa màn hình có ba cỡ `compact` 500px, `standard` 640px (mặc định) và `wide` 960px. Dùng `footer` để giữ nút thao tác trong tầm nhìn khi cuộn nội dung. |
+| `Drawer` | `@/components/ui` | Chi tiết có trạng thái điều khiển qua `open`, `onOpenChange`, và tùy chọn `side`, `title`, `description`, `footer`. Dùng cho bảng chi tiết hoặc điều hướng. |
+| `ConfirmDestructiveModal` | `@/components/feedback/ConfirmDestructiveModal` | `open`, `title`, `description`, `confirmLabel`, `onConfirm`, `onCancel`, `busy?`. Giải thích hệ quả và dùng động từ cụ thể trên nút xác nhận. |
+| `StatusBadge` | `@/components/domain/StatusBadge` | Nhãn gọn nhận `children`, `tone?` và `className?`. Dùng cho loại, cấp độ hoặc nhóm dữ liệu. |
+| `StatusDot`, `InlineBanner`, `LoadErrorState` | `@/components/domain/StatusDot` và `@/components/feedback/*` | Trạng thái luôn có nhãn. Dùng banner cho phản hồi hoặc lỗi có nút thử lại và skeleton tương ứng khi đang tải. |
 
-Mọi logic ngày/giờ **bắt buộc** import từ `@/utils/date` (khóa `VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'`, dùng `Intl.DateTimeFormat`). **Cấm** dùng `new Date().toISOString().slice(0, 10)` hoặc cắt chuỗi UTC `iso.slice(11, 16)` (gây lỗi lệch `-7 giờ` và lùi ngày `30/11`).
+## Bảng, tìm kiếm và phân trang
 
-| Hàm chuẩn | Đầu vào → Đầu ra |
-|---|---|
-| `todayIsoVn()` / `todayIso()` | Ngày hôm nay theo giờ VN → `'YYYY-MM-DD'` |
-| `firstDayOfMonthIsoVn()` | Ngày mùng 1 tháng hiện tại theo giờ VN → `'YYYY-MM-DD'` |
-| `formatDateVn(value)` | ISO date/datetime hoặc `Date` → `'dd/mm/yyyy'` (ví dụ `06/12/2026`) |
-| `formatDateTimeVn(value)` | ISO datetime hoặc `Date` → `'dd/mm/yyyy HH:mm'` (2 chữ số, không giây) |
-| `formatTimeVn(value)` | ISO datetime hoặc `Date` → `'HH:mm'` (24 giờ theo giờ VN) |
-| `formatWeekdayVn(value)` | ISO date/datetime → `'Thứ 2'` .. `'Thứ 7'`, `'Chủ nhật'` |
-| `isoDateToVnDisplay(iso)` | `'2026-12-06'` → `'06/12/2026'` |
-| `vnDisplayToIsoDate(text)` | `'06/12/2026'` → `'2026-12-06'` (kiểm tra ngày hợp lệ thật, từ chối `31/02/2026`) |
+Dùng `managementRow` và `managementCell` trong `@/components/management/managementPresentation`. Khai báo cột số bằng `{ label: 'Doanh thu', align: 'right' }` và thêm `text-right tabular-nums` vào ô dữ liệu. Đặt các thao tác của dòng về bên phải và cung cấp tên hành động gắn với bản ghi. Đưa mô tả dài vào hộp thoại chi tiết hoặc `details` có tiêu đề thao tác rõ ràng.
 
-### 3.2. Tiền tệ & Đường dẫn ảnh (`currency.ts`, `assets.ts`)
+`ManagementTable` có vùng cuộn ngang riêng, nhận focus bằng bàn phím. Giảm cột bằng cách xếp dữ liệu liên quan trong một ô. Dùng `min-w-0` cho phần tử grid hoặc flex chứa bảng. Dùng `stickyActions` nếu bảng rộng cần giữ cột thao tác cuối luôn trong tầm bấm trên điện thoại. Dùng skeleton, trạng thái rỗng, lỗi hoặc chưa khả dụng qua `ManagementTableState`.
 
-- `formatVnd(amount)` (`@/utils/currency`): luôn xuất số nguyên ngăn cách bằng dấu chấm + **`₫`** (ví dụ `2.390.000 ₫`), **cấm** dùng chữ `đ`.
-- `formatSignedVnd(amount)`: hỗ trợ số âm cho biên nhận điều chỉnh (ví dụ `-500.000 ₫`).
-- `formatVndInput(n)` / `parseVndInput(raw)`: dùng cho `CurrencyInput`.
-- `resolveAssetUrl(path)` (`@/utils/assets`): tự ghép `VITE_API_BASE_URL` khi Backend trả đường dẫn tương đối `/uploads/...`, giữ nguyên nếu đã là `http(s)://` hoặc `data:`.
+### Tìm kiếm, lọc và sắp xếp
 
-### 3.3. Bảng Enum chuẩn khớp 1-1 với Backend (`@/utils/enumLabels.ts`)
+Mọi danh sách có dữ liệu để tra cứu dùng `ListToolbar`, không tự viết khung lọc riêng. Khung này luôn có cùng thứ tự: (1) ô tìm kiếm cùng ô sắp xếp, luôn là dòng trên cùng của mọi danh sách; (1b) ngay dưới đó là nhóm nút chuyển chế độ nếu có, ví dụ Đơn hàng và Biên nhận; (2) các bộ lọc, mỗi bộ lọc có tên hiển thị phía trên; (3) thông báo lỗi nếu tổ hợp lọc không hợp lệ. Số kết quả và nút Xóa bộ lọc không có hàng riêng: chúng nằm ở cuối hàng bộ lọc cuối cùng (hoặc cuối hàng đầu nếu danh sách không có bộ lọc), và các bộ lọc tự giãn để lấp đầy hàng, nên không hàng nào bị bỏ trống một nửa. Danh sách mà máy chủ không hỗ trợ tìm kiếm (ví dụ Đánh giá lớp và HLV) dùng `noSearch`: khung bỏ hàng tìm kiếm và chỉ hiện các bộ lọc. Cả khung là một form, nên Enter áp dụng tìm kiếm cùng mọi bộ lọc. Phím Escape trong ô tìm kiếm xóa nội dung. Nút Xóa bộ lọc bị vô hiệu hóa khi chưa có gì để xóa, và số kết quả nằm trong vùng `aria-live`. Trên màn hẹp, ô tìm kiếm và ô sắp xếp chiếm cả chiều ngang.
 
-Mọi màn hình **chỉ được** dùng đúng giá trị enum của Backend (`docs/db/v1.3-2026-12-06/scms.dbml` & `SCMS.Domain/Enums`) và map nhãn tiếng Việt + tone màu tập trung tại `frontend/src/utils/enumLabels.ts`.
+Chọn cách tìm và lọc theo loại dữ liệu đang hiển thị:
 
-> **Cảnh báo 5 nhóm Enum đã từng bị FE code lệch (bắt buộc sửa đồng bộ):**
-> 1. Trạng thái đơn cần xử lý: dùng **`NEEDS_REVIEW`** *(KHÔNG phải `NEEDS_ACTION` hay `NEEDS_RESOLUTION`)*
-> 2. Loại đơn lớp học: dùng **`CLASS`** và **`CLASS_DIFFERENCE`** *(KHÔNG phải `CLASS_ENROLLMENT` hay `CLASS_TRANSFER_DIFF`)*
-> 3. Loại biên nhận (`Invoice.Kind`): dùng **`ORIGINAL`**, **`VOID`**, **`ADJUSTMENT`** *(KHÔNG phải `ISSUED` hay `ADJUSTED`)*
-> 4. Trạng thái ghi danh chờ hoàn tiền: dùng **`AWAITING_REFUND`** *(KHÔNG phải `PENDING_REFUND`)*
-> 5. Trạng thái lớp học: dùng **`ONGOING`** và **`FINISHED`** *(KHÔNG phải `IN_PROGRESS` hay `COMPLETED`)*
+| Loại dữ liệu | Tìm kiếm | Bộ lọc | Sắp xếp |
+|---|---|---|---|
+| Danh mục có tên (môn, khóa học, phòng, thiết bị, gói thành viên) | Một ô tìm theo tên và các trường mô tả ngắn, tìm ngay khi gõ (`instant`) | Thuộc tính phân loại: môn, cấp độ, loại phòng, nhóm thiết bị; trạng thái dùng `StatusFilter` | Tên A đến Z mặc định, rồi các cột số (số lớp, số buổi, đã lắp, hư hỏng) |
+| Người (thành viên, nhân sự, huấn luyện viên) | Tên, email, số điện thoại và mã; gửi lên server bằng nút Tìm | Trạng thái tài khoản, vai trò (nhân sự), gói thành viên và lớp đang học (thành viên) | Tên, email, ngày hết hạn |
+| Giao dịch tài chính (đơn hàng, biên nhận, giao dịch, hoàn tiền) | Mã chứng từ, tên hoặc mã học viên, mã giao dịch; server hoặc toàn bộ tập đã tải | Khoảng ngày (Từ ngày, Đến ngày), phương thức, trạng thái, nguồn | Ngày mới nhất mặc định, rồi số tiền và mã |
+| Nhật ký và sự kiện theo thời gian | Người thực hiện; mã đối tượng là bộ lọc riêng | Khoảng thời điểm có giờ, loại hành động, đối tượng, nhóm thao tác | Theo thời điểm, mới nhất trước |
+| Lịch và buổi học | Tên lớp, khóa, huấn luyện viên, phòng | Môn, trạng thái, còn chỗ hay đã đầy, khoảng ngày | Ngày bắt đầu, ngày kết thúc, sĩ số |
+| Hàng đợi xử lý (đối soát, phiếu hỗ trợ) | Mã, học viên, lý do | Loại mục, trạng thái | Thời điểm phát sinh, số tiền, mã đơn, tên học viên |
 
-| Nhóm Enum | Giá trị BE chuẩn → Nhãn tiếng Việt (`StatusBadge` tone) |
-|---|---|
-| `AccountStatus` | `PENDING_ACTIVATION` → Chưa kích hoạt (`warning`) · `ACTIVE` → Hoạt động (`success`) · `LOCKED` → Đã khóa (`danger`) |
-| `Gender` | `MALE` → Nam · `FEMALE` → Nữ · `OTHER` → Khác |
-| `RoleCode` | `MANAGER` → Quản lý · `COACH` → Huấn luyện viên · `RECEPTIONIST` → Lễ tân · `MEMBER` → Học viên |
-| `CourseLevel` | `BASIC` → Cơ bản (`info`) · `INTERMEDIATE` → Trung cấp (`orange`) · `ADVANCED` → Nâng cao (`danger`) |
-| `CourseStatus` | `ACTIVE` → Đang mở (`success`) · `DISCONTINUED` → Ngừng mở (`neutral`) |
-| `ActiveStatus` | `ACTIVE` → Hoạt động (`success`) · `INACTIVE` → Ngừng hoạt động (`neutral`) |
-| `ClosureType` | `MAINTENANCE` → Bảo trì (`warning`) · `EVENT` → Sự kiện (`info`) · `OTHER` → Khác (`neutral`) |
-| `ClosureStatus` | `ACTIVE` → Đang hiệu lực (`warning`) · `CANCELLED` → Đã hủy (`neutral`) |
-| `ClassStatus` | `DRAFT` → Nháp (`neutral`) · `OPEN` → Mở đăng ký (`info`) · `ONGOING` → Đang diễn ra (`success`) · `FINISHED` → Đã kết thúc (`neutral`) · `CANCELLED` → Đã hủy (`danger`) |
-| `SessionStatus` | `DRAFT` → Nháp (`neutral`) · `SCHEDULED` → Đã lên lịch (`info`) · `COMPLETED` → Đã hoàn thành (`success`) · `CANCELLED` → Đã hủy (`danger`) |
-| `EnrollmentStatus` | `PENDING_PAYMENT` → Chờ thanh toán (`warning`) · `ENROLLED` → Đang theo học (`success`) · `EXPIRED` → Hết hạn (`neutral`) · `CANCELLED` → Đã hủy (`danger`) · `AWAITING_CHOICE` → Chờ chọn phương án (`orange`) · `PENDING_DECISION` → Quá hạn chọn (`warning`) · `TRANSFERRED` → Đã chuyển lớp (`info`) · `AWAITING_REFUND` → Chờ hoàn tiền (`warning`) · `REFUNDED` → Đã hoàn tiền (`neutral`) |
-| `MembershipStatus` | `PENDING_PAYMENT` → Chờ thanh toán (`warning`) · `PENDING_START` → Chờ hiệu lực (`info`) · `ACTIVE` → Đang hiệu lực (`success`) · `EXPIRED` → Hết hạn (`neutral`) · `CANCELLED` → Đã hủy (`danger`) |
-| `OrderType` | `MEMBERSHIP` → Gói thành viên · `CLASS` → Đăng ký lớp · `CLASS_DIFFERENCE` → Chênh lệch chuyển lớp |
-| `OrderStatus` | `PENDING` → Chờ thanh toán (`warning`) · `PAID` → Đã thanh toán (`success`) · `EXPIRED` → Hết hạn (`neutral`) · `CANCELLED` → Đã hủy (`danger`) · `NEEDS_REVIEW` → Cần xử lý (`orange`) · `RESOLVED` → Đã xử lý (`info`) |
-| `ReviewReason` | `LATE_NO_SEAT` → Tiền về trễ, lớp hết chỗ · `CANCELLED_ORDER` → Tiền về cho đơn đã hủy · `AMOUNT_MISMATCH` → Số tiền không khớp |
-| `Resolution` | `ACCEPTED` → Chấp nhận & hoàn tất · `TRANSFERRED` → Đã chuyển lớp · `REFUNDED` → Đã hoàn tiền |
-| `PaymentMethod` | `VIETQR` → Chuyển khoản VietQR · `CASH` → Tiền mặt |
-| `ReceiptKind` | `ORIGINAL` → Bản gốc (`success`) · `VOID` → Bản hủy (`danger`) · `ADJUSTMENT` → Bản điều chỉnh (`warning`) |
-| `AttendanceStatus` | `PRESENT` → Có mặt (`success`) · `LATE` → Đi trễ (`warning`) · `ABSENT` → Vắng mặt (`danger`) |
-| `MeasurementMethod` | `SCALE` → Cân thông thường · `BODY_COMPOSITION` → Máy đo thành phần cơ thể · `TAPE` → Thước dây · `OTHER` → Khác |
-| `AiStatus` | `PROCESSING` → Đang xử lý (`info`) · `DONE` → Hoàn tất (`success`) · `FAILED` → Thất bại (`danger`) |
-| `TicketCategory` | `PAYMENT` → Thanh toán · `CLASS` → Lớp học · `ACCOUNT` → Tài khoản · `FACILITY` → Cơ sở vật chất · `OTHER` → Khác |
-| `TicketStatus` | `NEW` → Mới (`info`) · `IN_PROGRESS` → Đang xử lý (`warning`) · `DONE` → Đã xong (`success`) |
+Quy tắc chung: ô tìm kiếm chỉ chứa văn bản; thuộc tính có tập giá trị rõ ràng là bộ lọc, không bắt người dùng gõ. Tìm kiếm không phân biệt hoa thường và dấu (`normalizeSearch`). Tập dữ liệu nhỏ hoặc đã tải đủ thì tìm và sắp xếp ở trình duyệt; tập lớn thì gửi lên server và dùng nút gửi. Khoảng ngày phải kiểm tra Từ ngày không lớn hơn Đến ngày, báo qua `error` và chặn gửi. Mỗi bộ lọc đặt `aria-label` trùng tên hiển thị; ô sắp xếp có thể đặt `sort.label` khi "Sắp xếp" quá chung.
 
----
+**Sắp xếp bằng tiêu đề cột.** Danh sách hiển thị dạng bảng không dùng ô chọn "Sắp xếp" trên màn từ `sm` trở lên: người dùng bấm vào tiêu đề cột. Lần bấm đầu sắp xếp theo cột đó (chữ và số tăng dần, ngày và số lượng như sĩ số, số tiền giảm dần trước), lần thứ hai đảo chiều, lần thứ ba trở về thứ tự mặc định của danh sách. Cột đang sắp xếp hiện mũi tên lên hoặc xuống màu cam, các cột còn lại hiện biểu tượng mờ để báo có thể bấm; ô tiêu đề mang `aria-sort`. Cột trạng thái (đã có bộ lọc riêng) và cột thao tác không sắp xếp. Trên điện thoại (dưới `sm`) và ở danh sách dạng thẻ (lịch học của học viên, kết quả buổi tập, chế độ lưới của phòng và môn) vẫn giữ ô chọn "Sắp xếp". Cách nối:
 
-## 4. Chuẩn Typography, Accessibility & UX Microcopy Tiếng Việt
+- `ManagementTable` nhận `columnSorts` (khóa là nhãn tiêu đề, giá trị `{ asc?, desc?, first? }` là khóa của tùy chọn sắp xếp) và `sort` (`{ value, defaultKey, onChange }`).
+- `PaginatedRows` với `sortInHeaders` tự truyền `sort` xuống bảng qua context và ẩn ô chọn trên màn rộng; trang chỉ cần thêm `columnSorts` cho bảng.
+- `useCatalogList` nhận `columnSorts` và trả về `toolbarSort`, `tableSort`, `columnSorts`.
+- Danh sách sắp xếp ở server dùng `ListToolbar` với `sort.inHeaders: true` và truyền cùng `value`, `onChange` vào `sort` của bảng.
+- Mỗi cột sắp xếp được cần đủ hai chiều trong danh sách tùy chọn để ô chọn trên điện thoại và tiêu đề cột luôn khớp nhau.
 
-Áp dụng nguyên tắc thiết kế giao diện tiếng Việt (`Be Vietnam Pro` + `Chakra Petch`):
+### Danh sách có phân trang từ API
 
-1. **Chiều cao dòng (`line-height`) chống cắt dấu chồng (`Ệ`, `Ấ`, `Ộ`, `Ữ`):**
-   - Tiêu đề (`h1`–`h6`, Hero): **`line-height >= 1.20`** (khuyến nghị `1.20`–`1.30`).
-   - Nội dung văn bản (`p`, bảng, mô tả): **`line-height >= 1.50`**.
-2. **Kích thước chữ & vùng chạm:**
-   - Cỡ chữ nhỏ nhất cho nhãn đọc được là **`12px` (`text-xs`)** — không dùng `10px`–`11px` cho email, tiêu đề nhóm hay nhãn quan trọng.
-   - Chiều cao tối thiểu nút bấm là **`36px`** (sàn WCAG 2.2 là `24px`, nút cảm ứng mobile ưu tiên `40px`–`44px`).
-3. **Viết nhãn gọn, chủ động, đúng giọng giao diện:**
-   - Nút bấm `≤ 24` ký tự, bắt đầu bằng động từ cụ thể (`Lưu thay đổi`, `Tạo lớp mới`, `Thu tiền mặt` — tránh `Gửi đi`, `OK`, `Đồng ý`).
-   - Tab `≤ 18` ký tự (`Tổng quan`, `Đơn hàng`, `Biên nhận`).
-   - Badge trạng thái `≤ 16` ký tự (`Đang hiệu lực`, `Chờ thanh toán`).
-   - Toast `≤ 90` ký tự, khớp động từ với nút vừa bấm (`Đã lưu kế hoạch tập`).
-   - **Không** đệm `"bạn"`, `"vui lòng"`, `"xin"` vào nhãn nút hoặc tab.
-4. **Trạng thái Rỗng / Lỗi / Xóa:**
-   - **Empty State:** Nêu rõ bối cảnh + nút hành động (`Chưa có lớp học nào khớp bộ lọc.` + nút `Xóa bộ lọc` hoặc `+ Tạo lớp mới`). Không để `"Không có dữ liệu"` cụt lủn hoặc khung đen trống trơn.
-   - **Error State:** Giải thích ngắn nguyên nhân dễ hiểu + nút `Thử lại`.
-   - **Destructive Modal:** Cảnh báo rõ hậu quả không hoàn tác + nút xác nhận ghi rõ hành động (`Xóa thiết bị`, `Hủy biên nhận`).
-
----
-
-## 5. Checklist "CẤM" Khi Code & Review PR Frontend
-
-Mọi PR vào `dev` vi phạm bất kỳ mục nào dưới đây sẽ bị yêu cầu sửa trước khi merge:
-
-1. **CẤM** để lộ mã kỹ thuật lên giao diện người dùng cuối: `FR-*`, `BR-*`, `NFR-*`, `UC01`–`UC50`, `SCMS-*`, mã màn hình `(G01)`–`(G18)` / `(C01)`–`(C09)` / `(R01)`–`(R11)` / `(M01)`–`(M13)` / `(X01)`, tên bảng DB (`training_plan_versions`), key `localStorage`, hay đường dẫn API (`POST /api/refunds`).
-2. **CẤM** tự viết `<table>` chay hoặc style bảng riêng — luôn dùng `DataTable` (`#14161b` / `#1d2128` / `#262626`).
-3. **CẤM** dùng `<input type="date">` hoặc `<input type="time">` thô — luôn dùng `DateField` (`dd/mm/yyyy`) và `TimeField` (24h `HH:mm`).
-4. **CẤM** dùng `<dialog>.showModal()` (đè mất Toast) hoặc tự chế overlay modal mới — luôn dùng `Modal` / `ConfirmDestructiveModal`.
-5. **CẤM** đặt `text-white` trên nền `bg-brand-orange` — luôn dùng `text-text-inverse` (`#080808`).
-6. **CẤM** tự nhân bản `todayIso`, `formatVnd`, `formatDateTime` trong file page hoặc cắt chuỗi `.toISOString().slice(...)` — luôn import từ `@/utils/date` và `@/utils/currency`.
-7. **CẤM** hiển thị raw enum tiếng Anh (`MALE`, `COMPLETED`, `OPEN`, `RESOLVED`, `GENERAL`) — luôn dịch qua `@/utils/enumLabels`.
-8. **CẤM** dùng ký hiệu `đ` — thống nhất 100% `₫` qua `formatVnd`.
-9. **CẤM** âm thầm đổ dữ liệu giả (mock fallback) khi API lỗi ở bản build production; nếu tạm giữ mock ở `DEV`, phải kiểm `import.meta.env.DEV` và hiển thị banner báo rõ đang xem dữ liệu mẫu.
-10. **CẤM** đánh dấu xong việc hoặc mở PR khi chưa chạy `npm run lint`, `npm run build` và Playwright E2E (`cd e2e && npm test`) trên stack local (`:5012` + `:5173`).
-
----
-
-## 6. Khung Mẫu (Template) 1 Trang Cổng Nội Bộ Chuẩn
-
-Khi tạo trang mới hoặc chuẩn hóa trang cũ, bám đúng bố cục và cách import sau:
+`useCatalogList` trong `@/features/catalog/hooks/useCatalogList` nhận hàm tải ổn định và bộ lọc ban đầu. Hook gửi `search`, `page` và `pageSize` cùng bộ lọc. Tìm kiếm, đổi bộ lọc hoặc đổi cỡ trang đưa về trang 1. Nút xóa bộ lọc giữ cỡ trang. Khi số bản ghi giảm, dùng `lastPage(totalCount, pageSize)` để tải lại trang hợp lệ cuối cùng. Khi tự quản lý query, cập nhật các tham số trong cùng lần đổi trạng thái.
 
 ```tsx
-import { useState } from 'react'
-import {
-  Button,
-  DataTable,
-  DataTableCell,
-  DataTableEmptyState,
-  DataTablePagination,
-  DataTableRow,
-  DateField,
-  Modal,
-  PageHeader,
-  StatusBadge,
-  SurfaceCard,
-  Tabs,
-} from '@/components/ui'
-import { formatVnd } from '@/utils/currency'
-import { formatDateVn, todayIsoVn } from '@/utils/date'
-import { getEnumMeta, ORDER_STATUS_META } from '@/utils/enumLabels'
+const list = useCatalogList(listSports, { status: '' })
 
-export function ExamplePortalPage() {
-  const [tab, setTab] = useState<'ALL' | 'PENDING' | 'NEEDS_REVIEW'>('ALL')
-  const [fromDate, setFromDate] = useState(todayIsoVn())
-  const [modalOpen, setModalOpen] = useState(false)
+<ListToolbar label="Tìm môn học" placeholder="Tìm theo tên môn"
+  searchText={list.searchText} onSearchText={list.setSearchText}
+  onSubmit={list.submitSearch} onClear={list.clear}>
+  <Select aria-label="Trạng thái môn học" value={list.query.status}
+    onValueChange={(status) => list.setFilter({ status })}>
+    <option value="">Tất cả trạng thái</option>
+    <option value="ACTIVE">Đang sử dụng</option>
+  </Select>
+</ListToolbar>
 
-  // Dữ liệu lấy từ API thật, luôn có đủ trạng thái loading / error / empty
-  const status: 'loading' | 'empty' | 'error' | 'ready' = 'ready'
-  const rows: { id: number; code: string; status: string; amount: number; createdAt: string }[] = []
-
-  return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Quản lý đơn hàng"
-        description="Theo dõi đơn thanh toán VietQR, thu tiền mặt tại quầy và xử lý đơn lệch giao dịch."
-        actions={
-          <Button variant="primary" onClick={() => setModalOpen(true)}>
-            Tạo đơn mới
-          </Button>
-        }
-      />
-
-      <SurfaceCard padding="md">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <Tabs
-            ariaLabel="Lọc theo trạng thái đơn"
-            value={tab}
-            onChange={setTab}
-            items={[
-              { value: 'ALL', label: 'Tất cả' },
-              { value: 'PENDING', label: 'Chờ thanh toán' },
-              { value: 'NEEDS_REVIEW', label: 'Cần xử lý' },
-            ]}
-          />
-          <div className="w-full sm:w-[220px]">
-            <DateField label="Từ ngày" value={fromDate} onChange={setFromDate} />
-          </div>
-        </div>
-      </SurfaceCard>
-
-      <DataTable
-        label="Danh sách đơn hàng"
-        headers={[
-          'Mã đơn',
-          'Ngày tạo',
-          { label: 'Số tiền', align: 'right' },
-          'Trạng thái',
-        ]}
-        footer={
-          <DataTablePagination page={1} pageSize={20} totalCount={rows.length} onPage={() => {}} />
-        }
-      >
-        {status !== 'ready' || rows.length === 0 ? (
-          <DataTableEmptyState
-            columns={4}
-            status={status === 'ready' ? 'empty' : status}
-            message={
-              status === 'error'
-                ? 'Không tải được danh sách đơn hàng.'
-                : 'Chưa có đơn hàng nào khớp bộ lọc hiện tại.'
-            }
-            onRetry={() => {}}
-            onClear={() => setTab('ALL')}
-          />
-        ) : (
-          rows.map((row) => {
-            const badge = getEnumMeta(ORDER_STATUS_META, row.status)
-            return (
-              <DataTableRow key={row.id}>
-                <DataTableCell className="font-medium text-text-primary">{row.code}</DataTableCell>
-                <DataTableCell>{formatDateVn(row.createdAt)}</DataTableCell>
-                <DataTableCell numeric>{formatVnd(row.amount)}</DataTableCell>
-                <DataTableCell>
-                  <StatusBadge tone={badge.tone} label={badge.label} />
-                </DataTableCell>
-              </DataTableRow>
-            )
-          })
-        )}
-      </DataTable>
-
-      <Modal
-        open={modalOpen}
-        title="Tạo đơn mới"
-        size="md"
-        onClose={() => setModalOpen(false)}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setModalOpen(false)}>
-              Hủy
-            </Button>
-            <Button variant="primary" onClick={() => setModalOpen(false)}>
-              Xác nhận tạo
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-text-secondary">Nội dung biểu mẫu đặt trong đây.</p>
-      </Modal>
-    </div>
-  )
-}
+<ManagementPagination page={list.query.page} pageSize={list.query.pageSize}
+  totalCount={list.data?.totalCount} onPage={list.setPage} onPageSize={list.setPageSize} />
 ```
+
+Mặc định lấy 10 dòng cho danh sách mới. Cho chọn 10, 20 và 50 khi API hỗ trợ. Các API gói đang hoạt động và gói đã mua của dashboard cố định 5 dòng, nên dùng `pageSize` từ response. Các caller cũ bỏ qua `pageSize` vẫn dùng hằng tương thích `MANAGEMENT_PAGE_SIZE` bằng 5. Thanh phân trang luôn hiển thị số trang khi có dữ liệu, kể cả khi chỉ có một trang (các nút chuyển trang bị vô hiệu hóa). Giữ `totalCount` từ API và gửi bộ lọc lên server cho các tập phân trang. Trường tìm kiếm phía client chỉ áp dụng cho tập đã tải đủ.
+
+### Danh sách tải toàn bộ
+
+Dùng `PaginatedRows` cho lịch theo lớp, danh sách học viên của lớp, bảng báo cáo và dữ liệu trả về cùng lúc. Nếu có bộ lọc phía client, lọc toàn bộ tập trước khi đưa vào `rows` và truyền tiêu chí vào `resetKey`. Dữ liệu chỉnh sửa lưu theo ID ở thành phần sở hữu và giữ nguyên khi đổi trang. `fixedPageSize` giữ cỡ trang cũ khi chuyển các màn Lễ tân, Học viên và công khai sang kiểu bảng mới.
+
+## Lịch tuần và lịch tháng
+
+Mọi trang có lịch dùng `WeekCalendar` và `MonthCalendar`. Ô lịch chỉ hiện giờ, tên lớp và nhãn trạng thái bằng chữ, không chỉ dùng màu. Nền ô luôn trung tính. Mỗi buổi chỉ có một màu, là màu của trạng thái: thanh cạnh trái và nhãn trạng thái dùng cùng một màu, lấy từ `sessionColor`, giống nhau trên mọi lịch. Màu không phụ thuộc môn. Màu đỏ dành riêng cho buổi đã hủy và khóa phòng. Phòng, huấn luyện viên và ghi chú nằm trong hộp thoại chi tiết mở khi bấm ô, dùng `SessionDetailDialog` cùng các nút hành động theo vai trò. Khối chỉ đọc như lịch khóa phòng không có hộp thoại nên giữ dòng phòng và lý do. Thanh trên cùng của lịch gồm ô tìm kiếm, rồi `CalendarViewSwitch` bên trái và `CalendarNavigator` bên phải.
+
+## Hộp thoại và bàn phím
+
+| Trường hợp | Cỡ |
+|---|---|
+| Xác nhận ngắn, thông tin tạm | `compact`, tối đa 500px |
+| Form một nhóm thông tin | `standard`, tối đa 640px |
+| Form có lưới, bước xem trước, lịch hoặc nhiều nhóm trường | `wide`, tối đa 960px |
+| Xem chi tiết bên cạnh danh sách | `ManagementDialog size="wide"` |
+| Quy trình nhiều bước cần xem song song với lịch | Trang riêng |
+
+Hộp thoại giữa màn hình dùng Base UI, giới hạn chiều cao theo `dvh`, cuộn phần nội dung và đặt focus vào tiêu đề khi mở. Kiểm tra vòng Tab, Escape, trả focus và khóa cuộn khi thay đổi hộp thoại. Hộp thoại quản lý dùng lớp 40, `Drawer` dùng lớp 50 và xác nhận phá hủy dùng lớp 50. Popup của `DatePicker` và `Select` dùng lớp 95. Sonner hiển thị thông báo trên các lớp này. Dùng portal của Base UI cho hộp thoại và popup mới.
+
+## Ngày, giờ, tiền và trạng thái
+
+- `DatePicker` hiển thị và nhận `dd/mm/yyyy`, trả chuỗi ngày `YYYY-MM-DD`. Dùng `value`, `onValueChange`, `min`, `max`, `required`, `disabled` và `readOnly` theo ngữ cảnh. `Alt+↓` mở lịch. Hôm nay dùng `todayIsoVn()` theo `Asia/Ho_Chi_Minh`.
+- `TimeField` nhận `value` và `onValueChange`. Truyền `label` để dùng giao diện `TextField`, hoặc chỉ định `id` hay nhãn ARIA nếu ô đã có nhãn ngoài. Ô cho nhập, chọn đoạn và dán văn bản. Khi rời ô, `7` thành `07:00` và `7:5` hoặc `0705` thành `07:05`. Form tạo lớp và dời buổi giữ bộ chọn giờ nhanh trên cùng ô nhập. `24:00` và `12:60` là lỗi. Trên đường lưu hoặc xem trước, đọc bản nháp hiện tại qua `normalizeTimeInput` từ `@/utils/date` và dừng nếu trả `null`. Với form dùng `noValidate` hoặc nút lưu ngoài form, bước này bắt buộc. Giữ tùy chọn `required`, `disabled`, `readOnly` và `error` từ màn sử dụng.
+- Dùng `formatDateVn`, `formatDateTimeVn`, `formatTimeVn`, `todayIsoVn` từ `@/utils/date`. Dữ liệu khóa phòng, nghỉ lễ và phiên học dùng định dạng ISO theo hợp đồng hiện có. Nhật ký gửi `YYYY-MM-DDTHH:mm` theo giờ địa phương Việt Nam để API diễn giải đúng phút. Tránh cắt chuỗi UTC để lấy giờ địa phương.
+- Dùng `formatVnd` hoặc `formatSignedVnd` từ `@/utils/currency`. Dùng `resolveAssetUrl` từ `@/utils/assets` cho đường dẫn ảnh API. Dùng nhãn và tone từ `@/utils/enumLabels` để hiển thị trạng thái.
+- Dùng nhãn hành động tiếng Việt ngắn, đúng ngữ cảnh. Giữ mã kỹ thuật, tên trường lưu trữ và đường dẫn API trong code.
+
+## Bố cục và áp dụng cho Lễ tân, Học viên
+
+`DashboardLayout` dùng sidebar từ 1024px và thanh trên cùng với menu thu gọn trên màn nhỏ. Trường và thao tác cho phép xuống dòng. Đặt form một cột trên điện thoại, nhóm trường liên quan thành hai cột khi đủ rộng. Bảng vẫn giữ nhãn cột và thao tác trong vùng cuộn riêng ở 390px. Lịch tuần dùng danh sách theo ngày khi khung hẹp.
+
+1. Đổi tiêu đề, nút và trạng thái sang thành phần chung, giữ quyền, điều kiện hiển thị và handler của màn.
+2. Đổi khung bảng và thanh lọc, rồi kiểm tra API trước khi thêm cỡ trang mới. Giữ phân trang độc lập cho từng bảng.
+3. Thay ô ngày giờ và kiểm thử dữ liệu cũ, trường bắt buộc, giá trị sai và payload sau chuẩn hóa.
+4. Kiểm tra 390, 768, 1280 và 1440px. Kiểm tra thao tác hàng, focus, Escape, popup trong hộp thoại và thông báo.
+5. Chạy lint, build và E2E theo `frontend/AGENTS.md`. Với thay đổi Coach hoặc workspace buổi học, dùng `npm run test:all` trong `e2e/` trên stack do runner sở hữu.
+
+### Danh sách dùng PaginatedRows
+
+`PaginatedRows` dựng cùng khung tìm kiếm và sắp xếp cho danh sách tìm kiếm trên máy khách. Truyền `toolbarFrame` để vẽ khung dạng thẻ giống `ListToolbar`, `toolbarExtra` để thêm hàng bộ lọc riêng (bọc từng bộ lọc trong `ToolbarField`), `extraFiltered` để báo bộ lọc riêng đang bật, và `onClear` để đặt lại các bộ lọc riêng khi người dùng bấm Xóa bộ lọc. Nút này luôn đặt lại ô tìm kiếm và cách sắp xếp.

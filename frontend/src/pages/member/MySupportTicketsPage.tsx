@@ -1,6 +1,8 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { filterTabs, filterTab } from '@/components/ui/PortalFilters'
 import { TicketImagePicker, TicketImages } from '@/features/support/components/TicketImages'
 import type { TicketImage } from '@/features/support/types/support.types'
+import { readTicketParam } from '@/features/notifications/notificationTarget'
 import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { StatusDot } from '@/components/domain/StatusDot'
@@ -10,6 +12,7 @@ import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import { env } from '@/config/env'
 import type { LogoutReason } from '@/features/auth/types/auth.types'
 import { getRoom, listAll, listRooms } from '@/features/catalog/api/catalogApi'
+import { useTicketChanges } from '@/features/support/hooks/useTicketChanges'
 import { useManagementQuery } from '@/features/management/useManagementQuery'
 import {
   getSupportTicketsApi,
@@ -182,7 +185,7 @@ function TicketCard({
       </div>
 
       <button type="button" aria-expanded={isExpanded} onClick={onToggle} className="cursor-pointer text-left">
-        <h2 className="font-display text-[19px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
+        <h2 className="font-sans text-[19px] font-bold leading-[1.3] break-words text-text-primary transition-colors hover:text-brand-orange">
           {ticket.title}
         </h2>
       </button>
@@ -205,7 +208,7 @@ function TicketCard({
       {!isExpanded && latestReply ? (
         <p className="font-sans text-[13px] leading-[1.5] text-text-secondary">
           <span className="font-semibold text-text-primary">
-            {latestReply.authorRole} {latestReply.authorName}:
+            {latestReply.authorName} · {latestReply.authorRole}:
           </span>{' '}
           {latestReply.content}
         </p>
@@ -213,7 +216,7 @@ function TicketCard({
 
       {isExpanded ? (
         <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-3">
-          {thread.isLoading && (
+          {thread.isLoading && !detail && (
             <ListRowsSkeleton rows={3} label="Đang tải chuỗi phản hồi..." />
           )}
           {thread.error && (
@@ -252,7 +255,7 @@ function TicketCard({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-sans text-[12px] font-semibold text-text-primary">
-                          {reply.authorRole} {reply.authorName}
+                          {reply.authorName} · {reply.authorRole}
                         </span>
                         <span className="shrink-0 whitespace-nowrap font-sans text-xs tabular-nums text-text-muted">
                           {formatDateTimeVn(reply.createdAtIso)}
@@ -266,7 +269,7 @@ function TicketCard({
                 </div>
               ) : (
                 <p className="font-sans text-[12px] italic text-text-muted">
-                  Chưa có phản hồi từ lễ tân.
+                  Chưa có phản hồi.
                 </p>
               )}
             </>
@@ -289,7 +292,7 @@ function TicketCard({
                 disabled={isSending}
                 value={draft}
                 onChange={(e) => onDraftChange(e.target.value)}
-                placeholder="Nhập thêm thông tin hoặc phản hồi cho lễ tân..."
+                placeholder="Bổ sung thông tin hoặc gửi phản hồi cho bộ phận hỗ trợ…"
                 className="w-full resize-y rounded-lg border border-white/[0.09] bg-[#0b0d12] p-3 font-sans text-[13px] leading-[1.55] text-text-primary placeholder:text-text-muted focus:border-brand-orange focus:outline-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -355,7 +358,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const [statusFilter, setStatusFilter] = useState<'all' | TicketStatus>('all')
   const [categoryFilter, setCategoryFilter] = useState<'all' | TicketCategory>('all')
   const [page, setPage] = useState(1)
-  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(null)
+  const [expandedTicketId, setExpandedTicketId] = useState<string | null>(() => readTicketParam() ?? null)
   const [replyDraftByTicket, setReplyDraftByTicket] = useState<Record<string, string>>({})
   const [replyErrorByTicket, setReplyErrorByTicket] = useState<Record<string, string>>({})
   const [threadVersionByTicket, setThreadVersionByTicket] = useState<Record<string, number>>({})
@@ -433,7 +436,6 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   const totalCount = env.useMockApi
     ? mockMatches.length
     : (listData?.totalCount ?? null)
-  const totalPages = totalCount === null ? null : Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
   const loadRooms = useCallback((signal: AbortSignal) => listAll(listRooms, signal), [])
   const rooms = useManagementQuery(
@@ -464,11 +466,12 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
   // Each read aborts its predecessor, so an older response is never applied.
   const refresh = (ticketId = expandedTicketId) => {
     if (env.useMockApi) return
-    list.retry()
+    list.refresh()
     if (ticketId) {
       setThreadVersionByTicket((prev) => ({ ...prev, [ticketId]: (prev[ticketId] ?? 0) + 1 }))
     }
   }
+  useTicketChanges(() => refresh())
   const hiddenDraftTicketId =
     expandedTicketId &&
     replyDraftByTicket[expandedTicketId]?.trim() &&
@@ -636,7 +639,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
     <MemberPortalLayout
       activeNav="support"
       title="Phiếu Hỗ Trợ"
-      subtitle="Gửi yêu cầu tới lễ tân và theo dõi phản hồi."
+      subtitle="Lễ tân hoặc quản lý sẽ tiếp nhận và xử lý yêu cầu của bạn."
       onNavigate={onNavigate}
       onLoggedOut={onLoggedOut}
     >
@@ -734,28 +737,8 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             </div>
           )}
 
-          {totalPages !== null && (totalPages > 1 || page > 1) && (
-            <nav aria-label="Phân trang phiếu hỗ trợ" className="grid grid-cols-2 items-center gap-3 sm:flex sm:flex-wrap">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage(Math.min(page - 1, totalPages))}
-              >
-                Trang trước
-              </Button>
-              <span className="order-first col-span-2 text-center font-sans text-[13px] tabular-nums text-text-secondary sm:order-none">
-                Trang {page} / {totalPages} · {totalCount} phiếu
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                Trang sau
-              </Button>
-            </nav>
+          {totalCount !== null && (
+            <ManagementPagination page={page} pageSize={PAGE_SIZE} totalCount={totalCount} onPage={setPage} />
           )}
         </section>
 
@@ -765,7 +748,7 @@ function SupportTicketsScreen({ onNavigate, onLoggedOut }: MySupportTicketsPageP
             {/* Locked while sending: success clears the form, so later edits would be lost. */}
             <fieldset disabled={isCreating} className="flex min-w-0 flex-col gap-4">
               <div>
-                <h2 className="font-display text-[20px] font-bold tracking-tight text-text-primary">
+                <h2 className="font-sans text-[20px] font-bold tracking-tight text-text-primary">
                   Tạo phiếu nhanh
                 </h2>
                 <p className="mt-0.5 font-sans text-[12px] text-text-muted">

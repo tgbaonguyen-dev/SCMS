@@ -369,6 +369,49 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
     }
 
     [PostgresFact]
+    public async Task Uc10_CheckInEligibilityMatchesProfileAndRechecksBeforeForcedVisit()
+    {
+        const int g = 29600;
+        await SeedBaseAsync(g);
+        string token = await ManagerTokenAsync(g);
+        int memberId = g + 10;
+        await _fixture.ExecuteAsync("""
+            INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'uc10class@test.local', 'UC10 Class', 3);
+            INSERT INTO member_profiles (user_id, member_code, date_of_birth, gender)
+            VALUES (@g + 10, 'M029610', '2000-01-01', 'MALE');
+            INSERT INTO classes (id, course_id, name, coach_id, room_id, capacity, price, start_date, end_date,
+                days_of_week, start_time, end_time, status, created_by)
+            VALUES (@g, @g, 'UC10 Class', @g + 1, @g, 20, 100000, current_date + 7, current_date + 30,
+                ARRAY[1]::smallint[], '08:00', '09:00', 'OPEN', @g);
+            """, ("g", g));
+
+        async Task AssertAccessAsync(bool expected, bool force = false)
+        {
+            using var detail = await StaffRequestAsync(token, $"/api/members/{memberId}");
+            Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+            Assert.Equal(expected, (await detail.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("checkInEligible").GetBoolean());
+            using var visit = await StaffRequestAsync(token, "/api/check-ins", new { memberId, force });
+            Assert.Equal(expected ? HttpStatusCode.Created : HttpStatusCode.BadRequest, visit.StatusCode);
+            if (!expected)
+            {
+                Assert.Contains("CHECK_IN_NOT_ELIGIBLE", await visit.Content.ReadAsStringAsync());
+            }
+        }
+
+        await AssertAccessAsync(false);
+        await _fixture.ExecuteAsync("INSERT INTO enrollments (class_id, member_id, status) VALUES (@g, @g + 10, 'PENDING_PAYMENT')", ("g", g));
+        await AssertAccessAsync(false, true);
+        await _fixture.ExecuteAsync("UPDATE enrollments SET status = 'ENROLLED' WHERE class_id = @g", ("g", g));
+        await AssertAccessAsync(true);
+        await _fixture.ExecuteAsync("UPDATE classes SET status = 'ONGOING' WHERE id = @g", ("g", g));
+        await AssertAccessAsync(true, true);
+        await _fixture.ExecuteAsync("UPDATE classes SET status = 'FINISHED' WHERE id = @g", ("g", g));
+        await AssertAccessAsync(false, true);
+        await _fixture.ExecuteAsync("UPDATE classes SET status = 'CANCELLED' WHERE id = @g", ("g", g));
+        await AssertAccessAsync(false, true);
+    }
+
+    [PostgresFact]
     public async Task Uc10_DuplicateCheckInWithin30MinutesRequiresForceConfirmation()
     {
         const int g = 9600;
@@ -377,6 +420,9 @@ public class CodexAuditFixesTests : IClassFixture<AuthPostgresFixture>
 
         await _fixture.ExecuteAsync("""
             INSERT INTO users (id, email, full_name, role_id) VALUES (@g + 10, 'uc10@test.local', 'Member UC10', 3);
+            INSERT INTO membership_plans (id, name, price, duration_days) VALUES (@g, 'UC10 Plan', 100000, 30);
+            INSERT INTO memberships (member_id, plan_id, duration_days, start_date, end_date, price, status)
+            VALUES (@g + 10, @g, 30, current_date - 1, current_date + 28, 100000, 'ACTIVE');
             """, ("g", g));
 
         HttpResponseMessage[] attempts = await Task.WhenAll(

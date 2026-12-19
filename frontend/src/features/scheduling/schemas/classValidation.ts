@@ -1,6 +1,6 @@
 import { parseWhole } from '@/features/catalog/schemas/catalogValidation'
 import { parseVndInput } from '@/utils/currency'
-import { timeToMinutes, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
+import { normalizeTimeInput, timeToMinutes, todayIsoVn, vnDisplayToIsoDate } from '@/utils/date'
 import type { CreateClassInput, EligibleRoom } from '@/features/scheduling/types/classManagement.types'
 
 export interface ClassDraft {
@@ -49,6 +49,8 @@ export function validateClassDraft(
   const maxStudents = parseClassSize(draft.maxStudents)
   const price = parseVndInput(draft.price)
   const startDate = vnDisplayToIsoDate(draft.startDate)
+  const startTime = normalizeTimeInput(draft.startTime)
+  const endTime = normalizeTimeInput(draft.endTime)
   const room = rooms?.find((item) => String(item.id) === draft.roomId)
 
   if (!draft.courseId) errors.courseId = 'Chọn khóa học.'
@@ -64,12 +66,12 @@ export function validateClassDraft(
   if (!startDate) errors.startDate = 'Nhập ngày theo định dạng dd/mm/yyyy.'
   else if (startDate <= todayIsoVn()) errors.startDate = 'Ngày bắt đầu phải từ ngày mai trở đi.'
   if (!draft.days.length) errors.days = 'Chọn ít nhất một ngày trong tuần.'
-  if (timeToMinutes(draft.startTime) === null) errors.startTime = 'Nhập giờ dạng HH:mm (24 giờ).'
-  if (timeToMinutes(draft.endTime) === null) errors.endTime = 'Nhập giờ dạng HH:mm (24 giờ).'
-  else errors.endTime = sessionDurationError(draft.startTime, draft.endTime)
+  if (!startTime) errors.startTime = 'Nhập giờ dạng HH:mm (24 giờ).'
+  if (!endTime) errors.endTime = 'Nhập giờ dạng HH:mm (24 giờ).'
+  else if (startTime) errors.endTime = sessionDurationError(startTime, endTime)
   if (!errors.endTime) delete errors.endTime
 
-  if (Object.keys(errors).length) return { errors }
+  if (Object.keys(errors).length || !startTime || !endTime) return { errors }
   return {
     errors,
     value: {
@@ -81,8 +83,8 @@ export function validateClassDraft(
       price,
       startDate: startDate!,
       daysOfWeek: [...draft.days].sort((a, b) => a - b),
-      startTime: draft.startTime,
-      endTime: draft.endTime,
+      startTime,
+      endTime,
     },
   }
 }

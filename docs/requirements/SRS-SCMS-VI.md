@@ -361,7 +361,7 @@ Phạm vi theo các luồng của đề bài:
 
 - Nhiều chi nhánh. Tập kèm 1-1 (PT). Trợ lý AI hỏi đáp (Flow 6).
 - Thanh toán bằng thẻ hoặc ví khác ngoài VietQR. Ví, số dư, nạp tiền. Tự động chuyển tiền hoàn.
-- Kiểm soát ra vào tại cổng (chặn người không có gói, ghi giờ ra), giới hạn sức chứa hạ tầng.
+- Điều khiển cổng ra vào vật lý, ghi giờ ra, giới hạn sức chứa hạ tầng.
 - Lộ trình học nhiều giai đoạn, quản lý trình độ từng học viên, đánh giá Đạt/Chưa đạt.
 - Nộp và chấm bài tập về nhà.
 - Đặt chỗ lớp theo từng buổi (mô hình phòng gym). Hệ thống chỉ bán lớp theo cả khóa.
@@ -516,7 +516,7 @@ Mục này liệt kê toàn bộ yêu cầu chức năng theo từng Flow. Đặ
 | FR-1.14 | **Phiếu hỗ trợ:** Học viên tạo trong ứng dụng hoặc Lễ tân tạo hộ. Phiếu có tiêu đề, nội dung, loại (Thanh toán, Lớp học, Tài khoản, Cơ sở vật chất, Khác). Loại Cơ sở vật chất dùng để **báo hỏng thiết bị** (chọn phòng và thiết bị), Huấn luyện viên và Lễ tân đều tạo được. Lễ tân hoặc Quản lý xử lý, ghi phản hồi, đổi trạng thái. Học viên xem phiếu của mình. Khi tạo có thể kèm tối đa 3 ảnh JPG, PNG hoặc WebP, 5 MB/ảnh, theo quyền xem phiếu. |
 | FR-1.15 | Quản lý **quản lý thành viên**: xem danh sách (lọc theo trạng thái gói, lớp đang học), sửa hồ sơ, **khóa hoặc mở khóa** tài khoản Học viên kèm lý do. Lễ tân làm được nếu có quyền `member.edit`, `member.lock`. Học viên bị khóa không đăng nhập được, gói và lớp đã trả vẫn giữ nguyên |
 | FR-1.16 | **Cộng bù ngày gói:** Quản lý (hoặc Lễ tân có quyền `membership.adjust`) cộng N ngày vào hạn gói, bắt buộc nhập lý do. Được vượt trần cấu hình. Ghi nhật ký |
-| FR-1.17 | **Ghi nhận lượt vào:** trên màn hình tra cứu (FR-1.11), Lễ tân bấm "Ghi nhận lượt vào". Hệ thống lưu thời điểm và người ghi, hiển thị trạng thái gói để Lễ tân tự quyết định. Chặn tài khoản bị khóa, không chặn theo trạng thái gói, không ghi giờ ra (BR-13) |
+| FR-1.17 | **Ghi nhận lượt vào:** trên màn hình tra cứu (FR-1.11), Lễ tân bấm "Ghi nhận lượt vào". Chỉ ghi cho tài khoản không bị khóa và có gói còn hiệu lực hoặc đã đăng ký thành công lớp sắp khai giảng hay đang học. Lưu thời điểm và người ghi, không ghi giờ ra (BR-13) |
 | FR-1.18 | **Đổi Email đăng nhập:** Học viên tự đổi bằng mật khẩu hiện tại và OTP gửi tới **Email mới**. Mất Email cũ thì Lễ tân đổi hộ tại quầy sau khi kiểm tra giấy tờ. Lễ tân cũng sửa được Email của tài khoản Chưa kích hoạt (nhập nhầm khi đăng ký hộ), có OTP tới Email mới. Email mới phải chưa được dùng. Ghi nhật ký |
 | FR-1.19 | **Hồ sơ Huấn luyện viên công khai:** ảnh, giới thiệu ngắn, số năm kinh nghiệm, chuyên môn, chứng chỉ. Chỉ Quản lý được sửa trong Quản lý nhân sự. Hiện điểm đánh giá trung bình (FR-4.12) khi có ít nhất 3 lượt đánh giá |
 | FR-1.20 | **Khách** (chưa đăng nhập) xem được danh sách lớp đang mở (kèm lọc theo môn, khóa học, cấp độ, ngày; khóa chưa có lớp mở không hiển thị ở danh sách lớp công khai), gói thành viên, hồ sơ Huấn luyện viên, giờ mở cửa. Muốn mua gói hoặc đăng ký lớp phải đăng nhập |
@@ -1497,24 +1497,25 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng cơ bản (Basic Flow)</th></tr>
 <tr><th style="text-align:center">Bước</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Mở &quot;Thành viên &gt; Tra cứu&quot;, nhập Email, SĐT, mã thành viên hoặc họ tên.</td><td>Tìm theo Email, SĐT, mã thành viên hoặc họ tên, không phân biệt hoa thường. Hiển thị tối đa 5 kết quả mỗi trang gồm họ tên, mã, Email, SĐT (nếu có), trạng thái tài khoản và trạng thái gói.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một thành viên.</td><td>Hiển thị họ tên, ảnh, mã thành viên, trạng thái tài khoản, gói hiện tại và ngày hết hạn, gói nối tiếp. Kèm các lớp đang học, lượt vào gần nhất và nút &quot;Ghi nhận lượt vào&quot;.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Ghi nhận lượt vào&quot;.</td><td>Kiểm tra tài khoản không bị khóa và thành viên chưa có lượt vào trong 30 phút gần nhất.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2">Chọn một thành viên.</td><td>Hiển thị họ tên, ảnh, mã thành viên, trạng thái tài khoản, gói hiện tại và ngày hết hạn, gói nối tiếp. Kèm các lớp đã đăng ký thành công sắp khai giảng hoặc đang học, lượt vào gần nhất và nút &quot;Ghi nhận lượt vào&quot;.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2">Chọn &quot;Ghi nhận lượt vào&quot;.</td><td>Kiểm tra tài khoản không bị khóa và có gói còn hiệu lực hoặc đăng ký lớp hợp lệ (BR-13). Sau đó kiểm tra lượt vào trong 30 phút gần nhất.</td></tr>
 <tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Lưu lượt vào gồm thời điểm và người ghi. Cập nhật mục lượt vào gần nhất và báo &quot;Đã ghi nhận lượt vào&quot;.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng thay thế (Alternative Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2"></td><td>Khi tìm kiếm, có hơn 5 kết quả. Hệ thống hiển thị 5 dòng đầu và cho phép chuyển trang. Lễ tân chọn một dòng và tiếp tục bước 2 của luồng cơ bản, hoặc nhập lại từ khóa ở bước 1.</td></tr>
-<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi hiển thị hồ sơ, gói của thành viên đã hết hạn hoặc thành viên chưa có gói. Hệ thống hiển thị cảnh báo nổi bật kèm nút &quot;Bán gói&quot; (UC15). Lễ tân vẫn ghi được lượt vào. Tiếp tục bước 3 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi thành viên không có gói còn hiệu lực nhưng đã đăng ký thành công lớp sắp khai giảng hoặc đang học, hệ thống cho phép ghi lượt vào ngay. Tiếp tục bước 3 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>3</b></td><td colspan="2">Sau khi xem hồ sơ, Lễ tân chỉ cần thông tin và không chọn &quot;Ghi nhận lượt vào&quot;.</td><td>Không lưu gì. Use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi ghi lượt vào, thành viên đã có lượt vào trong 30 phút gần nhất. Hệ thống hỏi &quot;Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?&quot;. Lễ tân chọn &quot;Ghi thêm&quot; thì tiếp tục bước 4 của luồng cơ bản. Chọn &quot;Hủy&quot; thì không ghi và use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi ghi lượt vào, thành viên đã có lượt vào trong 30 phút gần nhất. Hệ thống hỏi &quot;Thành viên đã có lượt vào lúc hh:mm. Vẫn ghi thêm?&quot;. Lễ tân chọn &quot;Ghi thêm&quot; thì hệ thống kiểm tra lại điều kiện tài khoản, gói và lớp theo BR-13 trước khi tiếp tục bước 4 của luồng cơ bản. Chọn &quot;Hủy&quot; thì không ghi và use case kết thúc.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Luồng ngoại lệ (Exception Flow)</th></tr>
 <tr><th style="text-align:center">STT</th><th colspan="2">Hành động của tác nhân</th><th>Phản hồi của hệ thống</th></tr>
 <tr><td style="text-align:center"><b>1</b></td><td colspan="2">Khi tra cứu, Lễ tân để trống từ khóa hoặc chỉ nhập khoảng trắng.</td><td>Vô hiệu hóa nút Tra cứu và không gửi yêu cầu tìm kiếm. Quay lại bước 1 của luồng cơ bản.</td></tr>
 <tr><td style="text-align:center"><b>2</b></td><td colspan="2"></td><td>Khi tìm kiếm, không có thành viên nào khớp từ khóa. Hệ thống báo &quot;Không tìm thấy thành viên&quot; và gợi ý &quot;Thêm thành viên&quot; (UC09) nếu Lễ tân có quyền <code>member.register</code>. Lễ tân nhập lại từ khóa ở bước 1 của luồng cơ bản, hoặc use case kết thúc.</td></tr>
-<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi tài khoản bị khóa, ẩn nút ghi nhận lượt vào. Nếu tài khoản bị khóa sau khi tra cứu, máy chủ từ chối yêu cầu và không ghi lượt vào. Quay lại bước 1 của luồng cơ bản.</td></tr>
+<tr><td style="text-align:center"><b>3</b></td><td colspan="2"></td><td>Khi học viên không có gói còn hiệu lực và không có đăng ký lớp hợp lệ, hệ thống vô hiệu hóa nút ghi nhận lượt vào và nêu lý do. Nếu điều kiện thay đổi sau khi tra cứu, máy chủ từ chối và không lưu lượt vào. Use case kết thúc.</td></tr>
+<tr><td style="text-align:center"><b>4</b></td><td colspan="2"></td><td>Khi tài khoản bị khóa, ẩn nút ghi nhận lượt vào. Nếu tài khoản bị khóa sau khi tra cứu, máy chủ từ chối yêu cầu và không ghi lượt vào. Quay lại bước 1 của luồng cơ bản.</td></tr>
 <tr><th colspan="4" style="background:#d9d9d9;text-align:left">Quy tắc nghiệp vụ (Business Rules)</th></tr>
 <tr><td style="text-align:center">R1</td><td colspan="3">Hạn sử dụng hiển thị là ngày cuối chuỗi đã thanh toán theo UC15.</td></tr>
 <tr><td style="text-align:center">R2</td><td colspan="3">Tra cứu theo Email, SĐT, mã thành viên hoặc họ tên (FR-1.11).</td></tr>
-<tr><td style="text-align:center">R3</td><td colspan="3">Lượt vào chỉ để ghi nhận và thống kê, chặn tài khoản bị khóa kể cả khi còn gói, không chặn theo trạng thái gói và không làm thay đổi gói, không ghi giờ ra (FR-1.17, BR-13).</td></tr>
+<tr><td style="text-align:center">R3</td><td colspan="3">Chỉ tính gói ACTIVE có ngày bắt đầu ≤ hôm nay ≤ ngày kết thúc theo giờ Việt Nam, hoặc đăng ký ENROLLED của lớp OPEN hoặc ONGOING chưa bị xóa. Không cần có buổi học trong ngày. Không thay đổi gói, không ghi giờ ra (FR-1.17, BR-13).</td></tr>
 <tr><td style="text-align:center">R4</td><td colspan="3">Lễ tân không có quyền <code>checkin.create</code> thì không thấy nút &quot;Ghi nhận lượt vào&quot;, API trả mã lỗi 403.</td></tr>
 <tr><td style="text-align:center">R5</td><td colspan="3">Màn hình của Lễ tân không hiển thị ghi chú chấn thương (FR-4.8).</td></tr>
 </table>
@@ -1950,6 +1951,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 <tr><td style="text-align:center">R5</td><td colspan="3">Học viên chỉ xem phiếu của mình.</td></tr>
 <tr><td style="text-align:center">R6</td><td colspan="3">Trạng thái đi một chiều Mới → Đang xử lý → Đã xong, cho phép bỏ qua Đang xử lý để đóng trực tiếp Mới → Đã xong nếu phiếu đã có (hoặc nhập kèm) ít nhất một phản hồi; không bắt buộc nhập thêm phản hồi mới nếu phiếu đã có phản hồi trước đó. Đã xong là trạng thái cuối, không sửa được, người tạo có thể tạo phiếu mới.</td></tr>
 <tr><td style="text-align:center">R7</td><td colspan="3">Người tạo phiếu nhận thông báo trong ứng dụng khi phiếu được phản hồi hoặc đổi trạng thái.</td></tr>
+<tr><td style="text-align:center">R8</td><td colspan="3">Danh sách phiếu và nội dung phiếu đang mở tự cập nhật khi có phản hồi hoặc thay đổi trạng thái, theo phạm vi được phép xem. Giữ nội dung đang soạn khi nhận phản hồi mới.</td></tr>
 </table>
 
 <a id="table-2-40"></a>
@@ -4128,7 +4130,7 @@ Các quy tắc dữ liệu dưới đây áp dụng cho mọi use case, trừ kh
 | BR-10 | Khi **mua** gói, tổng thời hạn gói còn lại (kể cả gói nối tiếp) không vượt trần do Quản lý cấu hình từ 30 đến 730 ngày, mặc định **180 ngày** (UC41). Cộng bù ngày (FR-1.16) không bị giới hạn này |
 | BR-11 | Không có ví hay số dư. Mỗi khoản thanh toán gắn với đúng một đơn |
 | BR-12 | Điểm danh và kết quả buổi học bị **chốt** sau 23:59 ngày diễn ra buổi. Học viên chưa được đánh dấu tính là Vắng. Sau hạn chốt chỉ Quản lý sửa |
-| BR-13 | Lượt vào chỉ để ghi nhận và thống kê, chặn tài khoản bị khóa kể cả khi còn gói, không chặn theo trạng thái gói và không làm thay đổi gói |
+| BR-13 | Chỉ ghi lượt vào cho tài khoản không bị khóa khi có ít nhất một gói Đang hiệu lực trong thời hạn sử dụng hoặc một đăng ký Đã đăng ký ở lớp Mở đăng ký hay Đang học, kể cả trước ngày khai giảng. Chờ thanh toán và gói chờ hiệu lực không đủ điều kiện. Ghi thêm lượt vào cũng phải kiểm tra lại. Lượt vào không làm thay đổi gói. |
 | BR-14 | Sĩ số tối đa của lớp không vượt sức chứa phòng của từng buổi, kể cả khi thay đổi sát giờ |
 | BR-15 | Phòng phải phù hợp với môn của khóa, kể cả khi thay đổi sát giờ |
 

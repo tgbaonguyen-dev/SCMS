@@ -99,7 +99,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
                   label={membershipSummary.activePlanName ? 'Đang hiệu lực' : 'Chưa có gói'}
                 />
               </div>
-              <p className="font-display text-[22px] font-bold leading-[1.25] tabular-nums text-text-primary">
+              <p className="font-sans text-[22px] font-bold leading-[1.25] tabular-nums text-text-primary">
                 {membershipSummary.activePlanName ?? 'Chưa có gói'}
               </p>
               <p className="font-sans text-[13px] font-medium leading-[1.5] tabular-nums text-text-secondary">
@@ -137,7 +137,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
                   }
                 />
               </div>
-              <p className="font-display text-[22px] font-bold leading-[1.25] text-text-primary">
+              <p className="font-sans text-[22px] font-bold leading-[1.25] text-text-primary">
                 {nextSession ? nextSession.className : 'Chưa có buổi sắp tới'}
               </p>
               <p className="font-sans text-[13px] font-medium leading-[1.5] tabular-nums text-text-secondary">
@@ -156,7 +156,7 @@ export function MemberHomePage({ onNavigate, onLoggedOut }: MemberHomePageProps)
           {/* Weekly Schedule Preview Table */}
           <section className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-6 py-5 backdrop-blur-md">
             <div className="flex items-center justify-between gap-4">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Lịch học tuần này
               </h2>
               <button

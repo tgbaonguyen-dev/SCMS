@@ -47,11 +47,13 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
     })
 
     await page.goto('/manager/audit-logs')
-    await expect(
-      page.getByText('Cập nhật thời hạn mã OTP từ 5 phút lên 10 phút'),
-    ).toBeVisible()
+    // The summary lives in the detail dialog, not in the table.
+    await expect(page.getByRole('table').getByText('Cập nhật thời hạn mã OTP từ 5 phút lên 10 phút')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Xem chi tiết' }).click()
+    await expect(
+      page.getByRole('dialog').getByText('Cập nhật thời hạn mã OTP từ 5 phút lên 10 phút'),
+    ).toBeVisible()
     await expect(page.getByText('Tăng trải nghiệm nhận email giờ cao điểm')).toBeVisible()
     await expect(page.getByText('otpExpiryMinutes')).toBeVisible()
     await expect(page.getByRole('dialog').getByText(/\[\s*"schedule\.view_all"\s*\]/)).toBeVisible()
@@ -133,4 +135,30 @@ test.describe('G16 Audit Logs & G17 System Settings API prep (SCMS-74)', () => {
     await expect(page.getByText('8 phút')).toBeVisible()
     expect(pageErrors).toEqual([])
   })
+})
+
+test('G16 keeps local minute boundaries when using the shared date and time fields', async ({ page, request }) => {
+  test.skip(!(await isBackendReady(request)), 'Backend API http://localhost:5012/health/ready is not running')
+  await loginViaUi(page, SEEDED_ACCOUNTS.manager)
+  const boundaries: (string | null)[] = []
+  await page.route('**/api/audit-logs?*', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    boundaries.push(query.get('fromDate'))
+    return route.fulfill({ json: { items: [], page: 1, pageSize: 10, totalCount: 0 } })
+  })
+  await page.goto('/manager/audit-logs')
+  await page.getByRole('textbox', { name: 'Từ thời điểm - ngày' }).fill('15/12/2026')
+  const time = page.getByRole('textbox', { name: 'Từ thời điểm - giờ' })
+  await time.fill('24:00')
+  await time.press('Tab')
+  await expect(page.getByRole('alert').filter({ hasText: 'Nhập giờ hợp lệ' })).toBeVisible()
+  expect(boundaries).not.toContain('2026-12-15T24:00')
+  await time.fill('7:5')
+  await time.press('Tab')
+  await expect(time).toHaveValue('07:05')
+  await expect.poll(() => boundaries.at(-1)).toBe('2026-12-15T07:05')
+  await time.fill('730')
+  await time.press('Tab')
+  await expect(time).toHaveValue('07:30')
+  await expect.poll(() => boundaries.at(-1)).toBe('2026-12-15T07:30')
 })

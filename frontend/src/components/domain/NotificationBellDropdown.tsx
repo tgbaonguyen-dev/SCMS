@@ -7,6 +7,8 @@ import {
   markNotificationReadApi,
   type NotificationItemDto,
 } from '@/features/notifications/api/notificationsApi'
+import { resolveNotificationTarget } from '@/features/notifications/notificationTarget'
+import { useAuth } from '@/hooks/useAuth'
 import { formatDateTimeVn } from '@/utils/date'
 
 export interface NotificationBellDropdownProps {
@@ -24,6 +26,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const role = useAuth().session?.user.role
 
   const loadNotifications = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -90,7 +93,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
       }
     }
     setOpen(false)
-    const target = item.link && item.link.startsWith('/') ? item.link : ROUTES.SHARED.NOTIFICATIONS
+    const target = (role && resolveNotificationTarget(item, role)) || ROUTES.SHARED.NOTIFICATIONS
     onNavigate(target)
   }
 
@@ -139,7 +142,7 @@ export function NotificationBellDropdown({ onNavigate }: NotificationBellDropdow
         >
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] bg-[#191c26] px-4 py-3">
             <div className="flex items-center gap-2">
-              <span className="font-display text-[15px] font-bold text-text-primary">Thông báo</span>
+              <span className="font-sans text-[15px] font-bold text-text-primary">Thông báo</span>
               {unreadCount > 0 && (
                 <span className="rounded-[4px] bg-brand-orange/15 px-1.5 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-brand-orange">
                   {unreadCount} chưa đọc

@@ -58,6 +58,7 @@ Các job nhắc cập nhật dấu đã gửi và tạo thông báo trong cùng 
 ## 2. Quyết định thiết kế Cơ sở dữ liệu (v1.9-2026-12-17)
 
 - UC21 dùng hai danh mục có ID riêng. `rooms.room_type` và `equipment.unit` tham chiếu tên duy nhất, giữ hợp đồng API chuỗi. Khóa ngoại PostgreSQL cập nhật tên liên kết khi đổi tên và chặn xóa mục có tham chiếu. Xóa hẳn chỉ áp dụng với mục danh mục không có tham chiếu.
+- UC17 dùng HTTP long polling có xác thực. Mỗi trang phiếu đang hiển thị chờ một mã phiên bản tối đa 20 giây. API báo thay đổi sau khi lưu phiếu, phản hồi hoặc trạng thái. Học viên và HLV theo dõi phiếu của mình, Quản lý và Lễ tân có quyền xử lý theo dõi hàng đợi. Client tải lại danh sách và chi tiết qua API phân quyền hiện có. Mã phiên bản lưu trong bộ nhớ của một tiến trình API. Khi chạy nhiều phiên bản API song song cần cơ chế đồng bộ tín hiệu giữa các tiến trình.
 - UC17 dùng mảng `images` khi tạo phiếu, mỗi phần tử gồm `contentType` và `content` mã hóa Base64 trong JSON. Lưu tối đa 3 ảnh 5 MB/ảnh dưới dạng `bytea` theo vị trí trong `support_ticket_images`. Chỉ truy vấn ảnh cùng chi tiết phiếu có quyền xem, không cấp URL công khai.
 - UC37 kiểm tra ngày nhận theo giờ Việt Nam tại tầng nghiệp vụ. PostgreSQL bảo đảm duy nhất theo `transfer_date` và `upper(btrim(reference_code))` kể cả khi hai yêu cầu đến đồng thời.
 

@@ -43,9 +43,9 @@ export function MembershipPlanCards({
               className="h-full"
             >
               <article className="flex h-full flex-col gap-4 rounded-lg border border-white/10 bg-bg-surface p-6">
-                <h3 className="font-display text-lg font-semibold text-text-primary">{plan.name}</h3>
+                <h3 className="font-sans text-lg font-semibold text-text-primary">{plan.name}</h3>
                 <p className="flex flex-wrap items-baseline gap-2 tabular-nums">
-                  <span className="font-display text-2xl font-bold text-brand-orange">
+                  <span className="font-sans text-2xl font-bold text-brand-orange">
                     <AnimatedVnd value={plan.priceVnd} />
                   </span>
                   <span className="text-sm text-text-secondary">/ {plan.durationDays} ngày</span>

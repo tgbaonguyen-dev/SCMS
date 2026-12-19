@@ -18,12 +18,12 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
 
     await loginViaUi(page, SEEDED_ACCOUNTS.coach)
 
-    // Remove ai.recommend, message.send, and progress.note while keeping health.view
+    // Remove message.send and progress.note while keeping health.view
     await page.route('**/api/auth/me', async (route) => {
       const response = await route.fetch()
       const json = (await response.json()) as { permissions?: string[] }
       const filtered = (json.permissions ?? []).filter(
-        (code) => code !== 'ai.recommend' && code !== 'message.send' && code !== 'progress.note',
+        (code) => code !== 'message.send' && code !== 'progress.note',
       )
       await route.fulfill({
         response,
@@ -42,9 +42,8 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     // Wait until a class option is populated in the selector so selectedClass is truthy
     await expect(page.getByRole('combobox', { name: 'Lớp học' })).toBeVisible({ timeout: 10000 })
 
-    // Sidebar merges Điểm Danh & Kết Quả into Lịch Dạy and hides Gợi ý bài tập AI when ai.recommend is disabled
+    // Sidebar merges Điểm Danh & Kết Quả into Lịch Dạy
     await expect(page.getByRole('button', { name: 'Điểm Danh & Kết Quả' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Gợi ý bài tập AI' })).toHaveCount(0)
     // C03 header button MUST stay hidden even after classes finish loading
     await expect(page.getByRole('button', { name: /GỬI BTVN \/ TIN NHẮN/i })).toHaveCount(0)
 
@@ -66,10 +65,6 @@ test.describe('SCMS-73: Dynamic RBAC UI, Manager Read-Only (FR-4.11) & Member X0
     await chooseOption(selectTrigger(page, 'Lớp học'), 'Bơi Ếch Cơ Bản K01')
     await expect(page.getByTestId('c06-readonly-notes')).toHaveCount(0)
     expect(noteRequests).toEqual([])
-
-    // Direct navigation to /coach/ai-recommendations returns X02 403
-    await page.goto('/coach/ai-recommendations')
-    await expect(page.getByTestId('error-status-403')).toBeVisible({ timeout: 10000 })
 
     expect(pageErrors).toEqual([])
   })

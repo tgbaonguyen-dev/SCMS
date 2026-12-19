@@ -1,6 +1,5 @@
-import { returnToList } from '@/hooks/useListState'
 import { useCallback, useState } from 'react'
-import { ArrowLeft, ClipboardList } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
@@ -80,10 +79,6 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
       headerAction={canCompose ? <Button data-testid="compose-class-message" onClick={() => setComposing(true)}>Gửi thông báo / bài tập</Button> : undefined}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => returnToList(ROUTES.COACH.CLASSES, onNavigate)}>
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Quay lại lớp của tôi
-          </Button>
           {record && opens(ROUTES.COACH.PLANS) && (
             <Button variant="secondary" onClick={() => onNavigate(`${ROUTES.COACH.PLANS}?classId=${classId}`)}>
               <ClipboardList className="size-4" aria-hidden="true" />
@@ -94,7 +89,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
         {resource.status === 'loading' && (
           <div
             role="status"
-            className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+            className="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-card px-4 py-3 text-sm text-text-muted backdrop-blur-md"
           >
             <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
             Đang tải lớp học…
@@ -108,7 +103,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
           <>
             <section
               aria-label="Thông tin lớp"
-              className="flex flex-col gap-4 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 backdrop-blur-md"
+              className="flex flex-col gap-4 rounded-xl border border-border-default bg-bg-card p-5 backdrop-blur-md"
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
                 <StatusDot tone={statusTone(status)} textClassName="font-medium text-text-primary" label={status.label} />
@@ -144,14 +139,14 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
               ]} />
             </div>
             {tab === 'roster' && (
-              <CoachRosterTable roster={record.roster} permissionsKnown={permissions !== undefined}
+              <CoachRosterTable key={record.id} roster={record.roster} permissionsKnown={permissions !== undefined}
                 canViewInjury={hasPermission('injury.view')} canViewHealth={hasPermission('health.view')}
                 onOpenProfile={(isOwner || released) && opens(ROUTES.COACH.MEMBER_PROFILE)
                   ? (memberId) => onNavigate(`${ROUTES.COACH.MEMBER_PROFILE}?classId=${classId}&memberId=${memberId}`)
                   : undefined} />
             )}
             {tab === 'sessions' && (
-              <ClassSessionsTable sessions={record.sessions}
+              <ClassSessionsTable key={record.id} sessions={record.sessions}
                 action={opens(ROUTES.COACH.SESSIONS) ? sessionAction : undefined} />
             )}
             {tab === 'messages' && canMessage && (
@@ -159,7 +154,7 @@ export function CoachClassDetailPage({ classId, coachId, onNavigate, onLoggedOut
                 {messages.resource.status === 'loading' && (
                   <div
                     role="status"
-                    className="flex items-center gap-2.5 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 text-sm text-text-muted backdrop-blur-md"
+                    className="flex items-center gap-2.5 rounded-xl border border-border-default bg-bg-card px-4 py-3 text-sm text-text-muted backdrop-blur-md"
                   >
                     <span className="size-2 animate-pulse rounded-full bg-brand-orange/80" aria-hidden="true" />
                     Đang tải tin nhắn…

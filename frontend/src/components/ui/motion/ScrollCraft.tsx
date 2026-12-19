@@ -106,7 +106,7 @@ export function ParallaxHero({
         <motion.span
           aria-hidden="true"
           style={prefersReduced ? undefined : { y: watermarkY }}
-          className="pointer-events-none absolute right-[-2%] bottom-[12%] hidden select-none font-display text-[140px] font-bold leading-none tracking-[0.06em] text-white/[0.03] lg:block"
+          className="pointer-events-none absolute right-[-2%] bottom-[12%] hidden select-none font-sans text-[140px] font-bold leading-none tracking-[0.06em] text-white/[0.03] lg:block"
         >
           {watermark}
         </motion.span>
@@ -166,11 +166,11 @@ export function AthleticPageHero({
 
       <div className="relative mx-auto flex h-full max-w-[1280px] flex-col justify-center px-6 lg:px-[80px]">
         <div className="flex max-w-[760px] flex-col gap-1.5">
-          <h1 className="font-display text-[32px] font-bold uppercase leading-[1.12] tracking-[-0.01em] text-white sm:text-[42px] lg:text-[48px]">
+          <h1 className="font-sans text-[32px] font-bold uppercase leading-[1.12] tracking-[-0.01em] text-white sm:text-[42px] lg:text-[48px]">
             {title}
           </h1>
           {accentSubtitle && (
-            <p className="font-display text-[16px] font-bold italic uppercase tracking-[0.04em] text-brand-orange sm:text-[20px]">
+            <p className="font-sans text-[16px] font-bold italic uppercase tracking-[0.04em] text-brand-orange sm:text-[20px]">
               {accentSubtitle}
             </p>
           )}
@@ -216,7 +216,7 @@ export function ParallaxPageHeader({
         className="pointer-events-none absolute -top-24 left-1/2 h-[220px] w-[680px] -translate-x-1/2 rounded-full bg-brand-orange/[0.06] blur-[90px]"
       />
       <div className="relative mx-auto flex max-w-[1280px] flex-col gap-[12px]">
-        <h1 className="font-display text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-text-primary sm:text-[42px]">
+        <h1 className="font-sans text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-text-primary sm:text-[42px]">
           {title}
         </h1>
         {subtitle && (
@@ -277,7 +277,7 @@ export function StickyChapterShowcase({
     <section className="border-b border-border-divider bg-[#0a0a0a] px-6 py-[72px] lg:px-[80px]">
       <div className="mx-auto max-w-[1280px]">
         <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <h2 className="font-display text-[30px] font-bold uppercase leading-[1.18] text-text-primary sm:text-[38px]">
+          <h2 className="font-sans text-[30px] font-bold uppercase leading-[1.18] text-text-primary sm:text-[38px]">
             {heading}
           </h2>
           {footerAction}
@@ -324,14 +324,14 @@ export function StickyChapterShowcase({
                   )}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-display text-[14px] font-bold tabular-nums text-brand-orange">
+                    <span className="font-sans text-[14px] font-bold tabular-nums text-brand-orange">
                       {ch.num}
                     </span>
                     <span className="font-sans text-[12px] font-semibold tracking-[0.06em] text-text-muted uppercase">
                       {ch.label}
                     </span>
                   </div>
-                  <h3 className="mt-2.5 font-display text-[24px] font-bold leading-[1.25] text-text-primary">
+                  <h3 className="mt-2.5 font-sans text-[24px] font-bold leading-[1.25] text-text-primary">
                     {ch.title}
                   </h3>
                   <p className="mt-2.5 max-w-[440px] font-sans text-[14.5px] leading-[1.65] text-text-secondary">
@@ -357,7 +357,7 @@ export function StickyChapterShowcase({
                 <span className="font-sans text-[11px] font-semibold tabular-nums text-brand-orange">
                   {ch.num} · {ch.label}
                 </span>
-                <h3 className="font-display text-[20px] font-bold text-text-primary">{ch.title}</h3>
+                <h3 className="font-sans text-[20px] font-bold text-text-primary">{ch.title}</h3>
                 <p className="font-sans text-[14px] leading-[1.6] text-text-secondary">
                   {ch.description}
                 </p>

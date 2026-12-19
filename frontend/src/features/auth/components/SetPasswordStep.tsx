@@ -7,7 +7,6 @@ import type {
   SetPasswordErrors,
   SetPasswordValues,
 } from '../types/auth.types'
-import { Checkbox } from '@/components/ui/Checkbox'
 
 export interface SetPasswordStepProps {
   totalSteps?: 3 | 4
@@ -22,9 +21,6 @@ export interface SetPasswordStepProps {
   fieldErrors: SetPasswordErrors
   banner: LoginBannerState | null
   isSubmitting: boolean
-  showAiConsent?: boolean
-  aiConsent?: boolean
-  onAiConsentChange?: (checked: boolean) => void
   onFieldChange: (field: keyof SetPasswordValues, value: string) => void
   onSubmit: () => void
 }
@@ -45,9 +41,6 @@ export function SetPasswordStep({
   fieldErrors,
   banner,
   isSubmitting,
-  showAiConsent = false,
-  aiConsent = false,
-  onAiConsentChange,
   onFieldChange,
   onSubmit,
 }: SetPasswordStepProps) {
@@ -66,7 +59,7 @@ export function SetPasswordStep({
         <p className="font-sans text-[12px] font-semibold leading-[1.35] tracking-[0.48px] text-brand-orange">
           Bước {totalSteps} / {totalSteps}
         </p>
-        <h1 className="font-display text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
+        <h1 className="font-sans text-[28px] font-bold uppercase leading-[1.22] text-text-primary sm:text-[32px]">
           {heading}
         </h1>
         <p className="font-sans text-[14px] font-normal leading-[1.55] text-text-secondary">
@@ -108,22 +101,6 @@ export function SetPasswordStep({
         disabled={isSubmitting}
         onChange={(event) => onFieldChange('confirmPassword', event.target.value)}
       />
-
-      {showAiConsent && (
-        <label className="flex cursor-pointer items-start gap-[10px] font-sans text-[13px] font-medium leading-[1.5] text-text-secondary">
-          <Checkbox
- 
- checked={aiConsent}
- disabled={isSubmitting}
- onChange={(event) => onAiConsentChange?.(event.target.checked)}
- className="mt-[3px] h-[16px] w-[16px] shrink-0 cursor-pointer accent-brand-orange"
- />
-          <span>
-            Tôi đồng ý cho phép dùng dữ liệu tập luyện đã ẩn danh cho gợi ý bài tập AI (có thể đổi
-            sau trong hồ sơ).
-          </span>
-        </label>
-      )}
 
       <Button
         type="submit"

@@ -1,4 +1,4 @@
-import { chooseOption, expectSelectedText, listOptionNames } from '../helpers/base-ui-select.ts'
+import { chooseOption, expectSelectedText, listOptionNames, selectTrigger } from '../helpers/base-ui-select.ts'
 import { pickDate } from '../helpers/date-picker.ts'
 /**
  * Class creation, class management, center schedule and desk enrollment.
@@ -106,7 +106,6 @@ async function fillClassForm(page: Page, input: { name: string; size: string; st
 /** Opens the week that contains the session and returns the card of that class. */
 async function showWeek(page: Page, session: Session, className: string) {
   await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
-  await page.getByRole('button', { name: 'Đi tới' }).click()
   const card = page.getByTestId('session-' + session.id).filter({ visible: true })
   await expect(card).toHaveAccessibleName(new RegExp(className))
   await expect(card).toBeVisible()
@@ -197,7 +196,6 @@ test.describe('class scheduling: reads and intercepted responses', () => {
 
     const open = async (session: typeof first) => {
       await page.getByLabel('Đi tới ngày').fill(displayDate(vnDate(session.startsAt)))
-      await page.getByRole('button', { name: 'Đi tới' }).click()
       const card = page.getByTestId('session-' + session.id).filter({ visible: true })
       await card.focus()
       await page.keyboard.press('Enter')
@@ -233,7 +231,7 @@ test.describe('class scheduling: reads and intercepted responses', () => {
     const training = page.getByRole('region', { name: 'Đào tạo của lớp' })
     await training.getByRole('button', { name: 'Xem kế hoạch tập' }).click()
     await expect(page).toHaveURL(/\/coach\/plans\?classId=4$/)
-    await expectSelectedText(page.getByRole('combobox').first(), 'Yoga Căn Bản K01')
+    await expectSelectedText(page.getByRole('combobox', { name: 'Lọc kế hoạch theo lớp' }), 'Yoga Căn Bản K01')
     await expect(page.getByRole('button', { name: /Tạo kế hoạch/i })).toHaveCount(0)
 
     await page.goto('/manager/classes/4')
@@ -329,7 +327,7 @@ test.describe('class scheduling: writes on an owned stack', () => {
     await expect(page.getByText('Không có xung đột')).toBeVisible()
     const preview = await (await previewResponse).json() as { sessions: { seqNo: number }[] }
     expect(preview.sessions).toHaveLength(12)
-    await expect(page.getByRole('list', { name: 'Danh sách buổi dự kiến' }).getByRole('listitem')).toHaveCount(5)
+    await expect(page.getByRole('list', { name: 'Danh sách buổi dự kiến' }).getByRole('listitem')).toHaveCount(10)
 
     await field(form, 'Giờ kết thúc').fill('07:15')
     await expect(page.getByText('Chưa có bản xem trước cho thông tin hiện tại')).toBeVisible()
@@ -637,12 +635,14 @@ test.describe('independent scheduling on an owned stack', () => {
     await loginCached(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/schedule')
     await page.getByLabel('Đi tới ngày').fill(displayDate(day))
-    await page.getByRole('button', { name: 'Đi tới' }).click()
     const block = page.getByRole('note', { name: new RegExp(`Khóa phòng .*13:00–15:00 · Bảo trì lọc nước ${RUN}`) })
     await expect(block).toBeVisible()
     const grid = page.getByRole('group', { name: 'Lịch tuần theo giờ' }).filter({ visible: true })
     await expect(grid.getByTestId('shift-afternoon-' + day).getByRole('note')).toContainText('Bảo trì lọc nước')
-    await page.getByRole('button', { name: 'Theo HLV' }).click()
+    // A coach filter hides room closures, which belong to rooms.
+    const coachFilter = selectTrigger(page, 'Lọc theo Huấn luyện viên')
+    const coaches = (await listOptionNames(coachFilter)).filter(name => !name.startsWith('Tất cả'))
+    await chooseOption(coachFilter, coaches[0])
     await expect(grid).toBeVisible()
     await expect(block).toHaveCount(0)
   })
@@ -663,7 +663,6 @@ test.describe('independent scheduling on an owned stack', () => {
     const openWeek = async () => {
       await page.goto('/manager/schedule')
       await page.getByLabel('Đi tới ngày').fill(displayDate(day))
-      await page.getByRole('button', { name: 'Đi tới' }).click()
     }
     await loginCached(page, SEEDED_ACCOUNTS.manager)
 
@@ -672,8 +671,8 @@ test.describe('independent scheduling on an owned stack', () => {
     await page.getByRole('button', { name: 'Tạo lịch khóa phòng' }).click()
     await chooseOption(page.getByTestId('closure-room'), 'Studio Yoga A1')
     await pickDate(page.getByTestId('closure-start-date'), day)
-    await page.getByLabel('Giờ bắt đầu (24h)').fill('08:00')
-    await page.getByLabel('Giờ kết thúc (24h)').fill('11:00')
+    await page.getByLabel('Giờ bắt đầu').fill('08:00')
+    await page.getByLabel('Giờ kết thúc').fill('11:00')
     await page.getByTestId('closure-note').fill(note)
     await page.getByRole('button', { name: 'Xem trước buổi trùng' }).click()
     await page.getByRole('button', { name: 'Lưu lịch khóa phòng' }).click()
@@ -876,7 +875,7 @@ test.describe('closure planning on an owned stack', () => {
     await chooseOption(page.getByTestId('closure-room'), 'Studio Yoga A1')
     await pickDate(page.getByTestId('closure-start-date'), vnDate(first.startsAt))
     await page.getByTestId('preview-closure').click()
-    await page.getByTestId('closure-action-' + first.id).selectOption('RESCHEDULE')
+    await chooseOption(page.getByTestId('closure-action-' + first.id), 'Đổi phòng hoặc dời lịch')
     const submit = page.getByRole('dialog').locator('button[type="submit"]')
     await expect(submit).toBeDisabled()
     await page.getByTestId('slot-grid').locator('button:enabled').first().click()

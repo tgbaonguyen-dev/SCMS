@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { motion } from 'motion/react'
 import {
   ArrowDown,
   ArrowUp,
+  Eye,
   FileText,
   ListOrdered,
+  Pencil,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -12,20 +13,24 @@ import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { ConfirmDestructiveModal } from '@/components/feedback/ConfirmDestructiveModal'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
+import { ManagementTable, ManagementTableState, TableActionGroup, TableIconAction } from '@/components/management/ManagementTable'
+import { managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { PaginatedRows, type RowSort } from '@/components/management/PaginatedRows'
+import { filterTab } from '@/components/ui/PortalFilters'
 import { Button } from '@/components/ui/Button'
-import { CardGridSkeleton, ListRowsSkeleton } from '@/components/ui/Skeleton'
-import { ROUTES } from '@/config/routes'
+import { ListRowsSkeleton } from '@/components/ui/Skeleton'
 import {
   getClassTrainingPlansStrictApi,
   getTrainingPlanVersionsApi,
   listCoachClassesApi,
-} from '@/features/ai/api/aiRecommendationApi'
+} from '@/features/training/api/coachPlanApi'
 import {
-  AI_RECOMMENDATION_SCOPE,
+  TRAINING_PLAN_SCOPE,
   type CoachClassOption,
   type CoachTrainingPlan,
   type CoachTrainingPlanVersion,
-} from '@/features/ai/types/aiRecommendation.types'
+} from '@/features/training/types/coachPlan.types'
 import { USER_ROLE, type LogoutReason } from '@/features/auth/types/auth.types'
 import {
   createTrainingPlanApi,
@@ -33,6 +38,7 @@ import {
   updateTrainingPlanApi,
 } from '@/features/training/api/staffTrainingApi'
 import { TrainingPlanContentView } from '@/features/training/components/TrainingPlanContentView'
+import { summarizePlanContent } from '@/features/training/components/planContentParser'
 import { ApiError } from '@/lib/http/httpClient'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
@@ -43,7 +49,6 @@ import { DatePicker } from '@/components/ui/DatePicker'
 
 export interface CoachTrainingPlansPageProps {
   initialClassId?: string
-  highlightPlanId?: string
   onNavigate: (path: string, state?: Record<string, string>) => void
   onLoggedOut: (reason: LogoutReason) => void
 }
@@ -62,6 +67,25 @@ function clampDateToClass(
 
 type PlanScopeTab = 'ALL' | 'CLASS' | 'MEMBER'
 
+const PLAN_COLUMNS = ['Kế hoạch', 'Lớp', 'Phạm vi', 'Bắt đầu hiệu lực', 'Kết thúc hiệu lực', 'Phiên bản', 'Cập nhật', { label: 'Thao tác', align: 'right' as const }]
+// The default keeps the loaded order: the latest update first.
+const PLAN_SORTS: RowSort<CoachTrainingPlan>[] = [
+  { key: 'default', label: 'Cập nhật mới nhất', compare: () => 0 },
+  { key: 'oldest', label: 'Cập nhật cũ nhất', compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt) },
+  { key: 'title', label: 'Tên kế hoạch A → Z', compare: (a, b) => a.title.localeCompare(b.title, 'vi') },
+  { key: 'title-desc', label: 'Tên kế hoạch Z → A', compare: (a, b) => b.title.localeCompare(a.title, 'vi') },
+  { key: 'class', label: 'Lớp A → Z', compare: (a, b) => a.className.localeCompare(b.className, 'vi') },
+  { key: 'class-desc', label: 'Lớp Z → A', compare: (a, b) => b.className.localeCompare(a.className, 'vi') },
+  { key: 'effective', label: 'Hiệu lực: mới nhất trước', compare: (a, b) => b.effectiveDate.localeCompare(a.effectiveDate) },
+  { key: 'effective-asc', label: 'Hiệu lực: cũ nhất trước', compare: (a, b) => a.effectiveDate.localeCompare(b.effectiveDate) },
+]
+const PLAN_COLUMN_SORTS = {
+  'Kế hoạch': { asc: 'title', desc: 'title-desc' },
+  Lớp: { asc: 'class', desc: 'class-desc' },
+  'Bắt đầu hiệu lực': { asc: 'effective-asc', desc: 'effective', first: 'desc' as const },
+  'Cập nhật': { asc: 'oldest', desc: 'default', first: 'desc' as const },
+}
+
 const TITLE_MAX_LENGTH = 150
 const CONTENT_MAX_LENGTH = 10000
 /** Backend rejects plan changes for these class statuses (EnsureClassAllowsPlanChanges). */
@@ -69,6 +93,14 @@ const READ_ONLY_CLASS_STATUSES = new Set(['FINISHED', 'CANCELLED'])
 
 function formatEffectiveRange(from: string, to?: string): string {
   return to ? `${formatDateVn(from)} – ${formatDateVn(to)}` : `từ ${formatDateVn(from)}`
+}
+
+/** Whether a plan is live today, not yet started or already over. */
+function EffectiveState({ from, to }: { from: string, to?: string }) {
+  const today = todayIso()
+  if (to && to.slice(0, 10) < today) return <StatusDot tone="muted" label="Đã hết hạn" />
+  if (from.slice(0, 10) > today) return <StatusDot tone="info" label="Sắp áp dụng" />
+  return <StatusDot tone="success" label="Đang áp dụng" />
 }
 
 type PlanEditorMode = 'TABLE' | 'RAW'
@@ -274,7 +306,7 @@ function TrainingPlanContentEditor({
           htmlFor={mode === 'RAW' ? rawInputId : undefined}
           className="font-sans text-[12px] font-semibold text-text-secondary"
         >
-          Nội dung kế hoạch tập luyện *{' '}
+          Nội dung kế hoạch tập luyện <span className="text-brand-orange">*</span>{' '}
           <span className={isOverLimit ? 'tabular-nums text-status-danger' : 'tabular-nums'}>
             ({content.length}/{CONTENT_MAX_LENGTH})
           </span>
@@ -290,9 +322,9 @@ function TrainingPlanContentEditor({
             aria-pressed={mode === 'TABLE'}
             onClick={() => onModeChange('TABLE')}
             className={[
-              'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-[11px] transition-colors',
+              'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-xs transition-colors',
               mode === 'TABLE'
-                ? 'bg-[#ff7a00] font-semibold text-[#090a0f]'
+                ? 'bg-brand-orange font-semibold text-text-inverse'
                 : 'font-medium text-text-secondary hover:text-text-primary',
             ].join(' ')}
           >
@@ -304,9 +336,9 @@ function TrainingPlanContentEditor({
             aria-pressed={mode === 'RAW'}
             onClick={() => onModeChange('RAW')}
             className={[
-              'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-[11px] transition-colors',
+              'inline-flex h-[26px] cursor-pointer items-center gap-[5px] rounded-[4px] px-[9px] font-sans text-xs transition-colors',
               mode === 'RAW'
-                ? 'bg-[#ff7a00] font-semibold text-[#090a0f]'
+                ? 'bg-brand-orange font-semibold text-text-inverse'
                 : 'font-medium text-text-secondary hover:text-text-primary',
             ].join(' ')}
           >
@@ -324,10 +356,10 @@ function TrainingPlanContentEditor({
               return (
                 <div
                   key={step.id}
-                  className="flex flex-col gap-[8px] rounded-[6px] border border-white/[0.08] bg-[#12141b] p-[10px] transition-colors focus-within:border-[#ff7a00]/50"
+                  className="flex flex-col gap-[8px] rounded-[6px] border border-white/[0.08] bg-[#12141b] p-[10px] transition-colors focus-within:border-brand-orange/50"
                 >
                   <div className="flex items-center gap-[8px]">
-                    <span className="inline-flex h-[24px] min-w-[30px] shrink-0 items-center justify-center rounded-[4px] border border-[#ff7a00]/30 bg-[#ff7a00]/12 px-[6px] font-display text-[11px] font-bold tabular-nums text-[#ff7a00]">
+                    <span className="inline-flex h-[24px] min-w-[30px] shrink-0 items-center justify-center rounded-[4px] border border-brand-orange/30 bg-brand-orange/12 px-[6px] font-sans text-xs font-bold tabular-nums text-brand-orange">
                       B{index + 1}
                     </span>
                     <input
@@ -336,7 +368,7 @@ function TrainingPlanContentEditor({
                       onChange={(e) => updateStepField(index, 'name', e.target.value)}
                       placeholder="Tên bài tập (VD: Khởi động xoay khớp, Squat...)"
                       aria-label={`Bước ${index + 1}: Tên bài tập`}
-                      className="h-[34px] min-w-0 flex-1 rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[10px] font-sans text-[13px] font-medium text-text-primary placeholder:text-text-muted/65 focus:border-[#ff7a00] focus:outline-none"
+                      className="h-[34px] min-w-0 flex-1 rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[10px] font-sans text-[13px] font-medium text-text-primary placeholder:text-text-muted/65 focus:border-brand-orange focus:outline-none"
                     />
                     <div className="flex shrink-0 items-center gap-[3px]">
                       <button
@@ -364,7 +396,7 @@ function TrainingPlanContentEditor({
                         onClick={() => insertStepBelow(index)}
                         aria-label={`Chèn bước bên dưới bước ${index + 1}`}
                         title="Chèn bước bên dưới"
-                        className="inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#0b0d12] text-text-secondary transition-colors hover:border-[#ff7a00]/60 hover:text-[#ff7a00]"
+                        className="inline-flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded-[4px] border border-white/[0.08] bg-[#0b0d12] text-text-secondary transition-colors hover:border-brand-orange/60 hover:text-brand-orange"
                       >
                         <Plus className="h-[13px] w-[13px]" aria-hidden="true" />
                       </button>
@@ -383,18 +415,18 @@ function TrainingPlanContentEditor({
 
                   <div className="grid grid-cols-1 gap-[8px] sm:grid-cols-3">
                     <label className="flex flex-col gap-[3px]">
-                      <span className="font-sans text-[11px] text-text-muted">Số hiệp</span>
+                      <span className="font-sans text-xs text-text-muted">Số hiệp</span>
                       <input
                         type="text"
                         value={step.sets}
                         onChange={(e) => updateStepField(index, 'sets', e.target.value)}
                         placeholder="VD: 3 hiệp"
                         aria-label={`Bước ${index + 1}: Số hiệp`}
-                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary placeholder:text-text-muted/55 focus:border-[#ff7a00] focus:outline-none"
+                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary placeholder:text-text-muted/55 focus:border-brand-orange focus:outline-none"
                       />
                     </label>
                     <label className="flex flex-col gap-[3px]">
-                      <span className="font-sans text-[11px] text-text-muted">
+                      <span className="font-sans text-xs text-text-muted">
                         Thời lượng / Số lần
                       </span>
                       <input
@@ -403,18 +435,18 @@ function TrainingPlanContentEditor({
                         onChange={(e) => updateStepField(index, 'durationOrReps', e.target.value)}
                         placeholder="VD: 12 lần hoặc 5 phút"
                         aria-label={`Bước ${index + 1}: Thời lượng / Số lần`}
-                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary placeholder:text-text-muted/55 focus:border-[#ff7a00] focus:outline-none"
+                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary placeholder:text-text-muted/55 focus:border-brand-orange focus:outline-none"
                       />
                     </label>
                     <label className="flex flex-col gap-[3px]">
-                      <span className="font-sans text-[11px] text-text-muted">Cường độ</span>
+                      <span className="font-sans text-xs text-text-muted">Cường độ</span>
                       <Select
                         value={step.intensity}
                         onChange={(e) =>
                           updateStepField(index, 'intensity', e.target.value as ExerciseIntensity)
                         }
                         aria-label={`Bước ${index + 1}: Cường độ`}
-                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                        className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-primary focus:border-brand-orange focus:outline-none"
                       >
                         {INTENSITY_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>
@@ -431,7 +463,7 @@ function TrainingPlanContentEditor({
                     onChange={(e) => updateStepField(index, 'note', e.target.value)}
                     placeholder="Ghi chú kỹ thuật (tùy chọn): tư thế, nhịp thở, thời gian nghỉ..."
                     aria-label={`Bước ${index + 1}: Ghi chú kỹ thuật`}
-                    className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-secondary placeholder:text-text-muted/55 focus:border-[#ff7a00] focus:text-text-primary focus:outline-none"
+                    className="h-[32px] w-full rounded-[4px] border border-white/[0.08] bg-[#0b0d12] px-[9px] font-sans text-[12px] text-text-secondary placeholder:text-text-muted/55 focus:border-brand-orange focus:text-text-primary focus:outline-none"
                   />
                 </div>
               )
@@ -441,7 +473,7 @@ function TrainingPlanContentEditor({
           <button
             type="button"
             onClick={addStep}
-            className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center gap-[6px] rounded-[6px] border border-dashed border-white/[0.14] bg-[#12141b]/80 font-sans text-[12px] font-semibold text-[#ff7a00] transition-colors hover:border-[#ff7a00]/60 hover:bg-[#ff7a00]/[0.06]"
+            className="inline-flex h-[36px] w-full cursor-pointer items-center justify-center gap-[6px] rounded-[6px] border border-dashed border-white/[0.14] bg-[#12141b]/80 font-sans text-[12px] font-semibold text-brand-orange transition-colors hover:border-brand-orange/60 hover:bg-brand-orange/[0.06]"
           >
             <Plus className="h-[14px] w-[14px]" aria-hidden="true" />
             Thêm bài tập
@@ -455,7 +487,7 @@ function TrainingPlanContentEditor({
           maxLength={CONTENT_MAX_LENGTH}
           onChange={(e) => onRawChange(e.target.value)}
           placeholder="Mô tả chi tiết bài tập, số hiệp, thời lượng, lưu ý kỹ thuật và hồi phục..."
-          className="w-full rounded-[6px] border border-white/[0.08] bg-[#0b0d12] p-[12px] font-sans text-[13px] leading-[1.6] text-text-primary placeholder:text-text-muted/60 focus:border-[#ff7a00] focus:outline-none"
+          className="w-full rounded-[6px] border border-white/[0.08] bg-[#0b0d12] p-[12px] font-sans text-[13px] leading-[1.6] text-text-primary placeholder:text-text-muted/60 focus:border-brand-orange focus:outline-none"
         />
       )}
     </div>
@@ -465,11 +497,10 @@ function TrainingPlanContentEditor({
 /**
  * Screen: C04 · Kế hoạch tập luyện của HLV | UC44
  * Full authoring (create class/member plan, edit -> new version snapshot),
- * version history viewer (expandable full content), and AI recommendation integration (C05).
+ * and a version history viewer (expandable full content).
  */
 export function CoachTrainingPlansPage({
   initialClassId,
-  highlightPlanId,
   onNavigate,
   onLoggedOut,
 }: CoachTrainingPlansPageProps) {
@@ -494,10 +525,8 @@ export function CoachTrainingPlansPage({
   const [deletingPlan, setDeletingPlan] = useState<CoachTrainingPlan | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [expandedHistoryPlanId, setExpandedHistoryPlanId] = useState<string | null>(
-    highlightPlanId ?? null,
-  )
-  const [expandedVersionKeys, setExpandedVersionKeys] = useState<Record<string, boolean>>({})
+  const [expandedHistoryPlanId, setExpandedHistoryPlanId] = useState<string | null>(null)
+  const [viewingVersionNo, setViewingVersionNo] = useState<number | null>(null)
   const [versionsByPlanId, setVersionsByPlanId] = useState<
     Record<string, CoachTrainingPlanVersion[]>
   >({})
@@ -646,17 +675,12 @@ export function CoachTrainingPlansPage({
   }, [expandedHistoryPlanId, versionsByPlanId])
 
   const sortedPlans = useMemo(() => {
-    return [...plans].sort((a, b) => {
-      if (a.id === highlightPlanId) return -1
-      if (b.id === highlightPlanId) return 1
-      return b.updatedAt.localeCompare(a.updatedAt)
-    })
-  }, [highlightPlanId, plans])
+    return [...plans].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }, [plans])
 
   const { hasPermission } = usePortalPermissionCheck()
   const isCoachUser = session?.user.role === USER_ROLE.Coach
   const canManagePlans = isCoachUser && hasPermission('plan.manage')
-  const canUseAi = isCoachUser && hasPermission('ai.recommend')
 
   /** Mutations are Coach-only (manager is read-only) and blocked on finished/cancelled classes. */
   const canMutatePlan = useCallback(
@@ -670,11 +694,11 @@ export function CoachTrainingPlansPage({
   )
 
   const classPlans = useMemo(
-    () => sortedPlans.filter((p) => p.scope === AI_RECOMMENDATION_SCOPE.Class),
+    () => sortedPlans.filter((p) => p.scope === TRAINING_PLAN_SCOPE.Class),
     [sortedPlans],
   )
   const memberPlansAll = useMemo(
-    () => sortedPlans.filter((p) => p.scope === AI_RECOMMENDATION_SCOPE.Member),
+    () => sortedPlans.filter((p) => p.scope === TRAINING_PLAN_SCOPE.Member),
     [sortedPlans],
   )
   const memberFilterOptions = useMemo(() => {
@@ -691,8 +715,14 @@ export function CoachTrainingPlansPage({
         : memberPlansAll,
     [memberFilterId, memberPlansAll],
   )
-  // Counts come from the full unpaginated list returned per class (the API has no paging).
-  const totalCount = classPlans.length + memberPlans.length
+  // The API returns every plan of a class unpaged, so search, sort and paging run on this list.
+  const visiblePlans = useMemo(
+    () => sortedPlans.filter((plan) =>
+      plan.scope === TRAINING_PLAN_SCOPE.Class
+        ? scopeTab !== 'MEMBER'
+        : scopeTab !== 'CLASS' && (!memberFilterId || plan.memberId === memberFilterId)),
+    [memberFilterId, scopeTab, sortedPlans],
+  )
 
   const createClassObj = useMemo(
     () => coachClasses.find((c) => c.id === createClassId) ?? null,
@@ -932,193 +962,155 @@ export function CoachTrainingPlansPage({
     }
   }
 
-  const toggleVersionContent = (key: string) => {
-    setExpandedVersionKeys((prev) => ({ ...prev, [key]: !prev[key] }))
+  const renderPlanRow = (plan: CoachTrainingPlan) => {
+    const mutable = canMutatePlan(plan)
+    return (
+      <tr key={plan.id} className={managementRow}>
+        <td className={managementCell}>
+          <div className="flex max-w-[340px] flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="break-words font-semibold text-text-primary">{plan.title}</span>
+          </div>
+        </td>
+        <td className={`${managementCell} max-w-56 break-words`}>{plan.className}</td>
+        <td className={managementCell}>
+          {plan.scope === TRAINING_PLAN_SCOPE.Class ? 'Cả lớp' : `Học viên: ${plan.memberName ?? plan.memberId}`}
+        </td>
+        <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateVn(plan.effectiveDate)}</td>
+        <td className={`${managementCell} whitespace-nowrap tabular-nums`}>
+          {plan.effectiveTo ? formatDateVn(plan.effectiveTo) : 'Hết lớp'}
+        </td>
+        <td className={`${managementCell} whitespace-nowrap tabular-nums`}>v{plan.versionNo}</td>
+        <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{formatDateTimeVn(plan.updatedAt)}</td>
+        <td className={`${managementCell} text-right`}>
+          <TableActionGroup>
+            <TableIconAction label={`Chi tiết kế hoạch ${plan.title}`}
+              icon={<Eye className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => { setViewingVersionNo(null); setExpandedHistoryPlanId(plan.id) }} />
+            {mutable && (
+              <TableIconAction label={`Chỉnh sửa kế hoạch ${plan.title} (v${plan.versionNo + 1})`}
+                icon={<Pencil className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => openEditModal(plan)} />
+            )}
+            {mutable && (
+              <TableIconAction label={`Xóa kế hoạch ${plan.title}`} tone="danger"
+                icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => {
+                  setDeleteError(null)
+                  setDeletingPlan(plan)
+                }} />
+            )}
+          </TableActionGroup>
+        </td>
+      </tr>
+    )
   }
 
-  const renderPlanCard = (plan: CoachTrainingPlan) => {
-    const isHighlighted = plan.id === highlightPlanId
-    const isHistoryOpen = expandedHistoryPlanId === plan.id
+  const detailPlan = plans.find((plan) => plan.id === expandedHistoryPlanId)
+  const closeDetail = () => {
+    setExpandedHistoryPlanId(null)
+    setViewingVersionNo(null)
+  }
+  const renderPlanDetail = (plan: CoachTrainingPlan) => {
     const loadedVersions = versionsByPlanId[plan.id]
     const versions = loadedVersions ?? plan.versions
     const isVersionsLoading = Boolean(loadingVersionsByPlanId[plan.id])
     const versionsError = versionErrorByPlanId[plan.id]
+    const viewedOld = viewingVersionNo !== null && viewingVersionNo !== plan.versionNo
+      ? versions.find((ver) => ver.versionNo === viewingVersionNo)
+      : undefined
+    const shown = viewedOld
+      ? {
+          versionNo: viewedOld.versionNo,
+          title: viewedOld.title,
+          content: viewedOld.content,
+          effectiveDate: viewedOld.effectiveDate,
+          effectiveTo: viewedOld.effectiveTo,
+          updatedAt: viewedOld.createdAt,
+        }
+      : plan
+    const viewedVersion = versions.find((ver) => ver.versionNo === shown.versionNo)
+    const summary = summarizePlanContent(shown.content)
+    const scopeLabel = plan.scope === TRAINING_PLAN_SCOPE.Class ? 'Cả lớp' : (plan.memberName ?? plan.memberId)
     return (
-              <motion.article
-                key={plan.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.24 }}
-                className={[
-                  'flex flex-col gap-3.5 rounded-xl border bg-[#0e0e12]/90 p-5 backdrop-blur-md transition-colors',
-                  isHighlighted
-                    ? 'border-[#ff7a00]/70'
-                    : 'border-white/[0.08] hover:border-white/[0.14]',
-                ].join(' ')}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="inline-flex items-center rounded-md border border-[#ff7a00]/30 bg-[#ff7a00]/12 px-1.5 py-0.5 font-display text-[11px] font-bold uppercase tabular-nums text-[#ff7a00]">
-                        V{plan.versionNo}
-                      </span>
-                      <span aria-hidden="true" className="text-white/20">
-                        ·
-                      </span>
-                      <span className="font-sans text-[12px] font-medium text-text-secondary">
-                        {plan.className}
-                      </span>
-                      <span aria-hidden="true" className="text-white/20">
-                        ·
-                      </span>
-                      <span className="font-sans text-[12px] text-text-muted">
-                        {plan.scope === AI_RECOMMENDATION_SCOPE.Class
-                          ? 'Cả lớp'
-                          : `Học viên: ${plan.memberName ?? plan.memberId}`}
-                      </span>
-                      {isHighlighted && (
-                        <>
-                          <span aria-hidden="true" className="text-white/20">
-                            ·
-                          </span>
-                          <StatusDot tone="success" label="CẬP NHẬT TỪ GỢI Ý AI" />
-                        </>
-                      )}
-                    </div>
-                    <h2 className="font-display text-[18px] font-bold leading-snug tracking-[-0.01em] text-text-primary">
-                      {plan.title}
-                    </h2>
-                    <p className="font-sans text-[12px] text-text-muted">
-                      Hiệu lực:{' '}
-                      <strong className="whitespace-nowrap font-medium tabular-nums text-text-secondary">
-                        {formatEffectiveRange(plan.effectiveDate, plan.effectiveTo)}
-                      </strong>{' '}
-                      · Cập nhật{' '}
-                      <span className="whitespace-nowrap tabular-nums">
-                        {formatDateTimeVn(plan.updatedAt)}
-                      </span>
-                    </p>
-                  </div>
+      <ManagementDialog size="wide" title={shown.title} onClose={closeDetail}
+        footer={(
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {viewedOld ? (
+              <Button type="button" variant="primary" onClick={() => setViewingVersionNo(null)}>
+                Quay lại bản hiện tại (v{plan.versionNo})
+              </Button>
+            ) : canMutatePlan(plan) && (
+              <Button type="button" variant="primary" onClick={() => { closeDetail(); openEditModal(plan) }}>
+                Chỉnh sửa (v{plan.versionNo + 1})
+              </Button>
+            )}
+            <Button type="button" variant="secondary" onClick={closeDetail}>Đóng</Button>
+          </div>
+        )}>
+        <div className="flex flex-col gap-5">
+          {/* Version switcher: every saved version is one pill, so history needs no separate list. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {isVersionsLoading ? (
+              <ListRowsSkeleton rows={1} label="Đang tải lịch sử phiên bản..." />
+            ) : (
+              <div role="group" aria-label="Phiên bản kế hoạch" className="flex flex-wrap items-center gap-1.5">
+                {(versions.length > 0 ? versions : [{ versionNo: plan.versionNo, content: plan.content }]).map((ver) => {
+                  const isCurrent = ver.versionNo === plan.versionNo
+                  const isSelected = ver.versionNo === shown.versionNo
+                  return (
+                    <button key={`${plan.id}-v${ver.versionNo}`} type="button"
+                      aria-pressed={isSelected}
+                      aria-label={`Xem nội dung phiên bản v${ver.versionNo}`}
+                      disabled={!ver.content}
+                      onClick={() => setViewingVersionNo(isCurrent ? null : ver.versionNo)}
+                      className={[
+                        'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                        isSelected
+                          ? 'border-brand-orange bg-brand-orange/15 text-brand-orange'
+                          : 'border-border-default bg-bg-card text-text-secondary hover:border-border-strong hover:text-text-primary',
+                      ].join(' ')}>
+                      v{ver.versionNo}
+                      {isCurrent && <span className="font-medium text-status-success">Hiện tại</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {viewedOld && <StatusDot tone="warning" textClassName="text-text-secondary" label="Phiên bản cũ, chỉ để xem" />}
+          </div>
+          {versionsError && <p role="alert" className="text-sm text-status-danger">{versionsError}</p>}
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {canMutatePlan(plan) && (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        className="rounded-lg px-3 py-2 text-[11px]"
-                        onClick={() => openEditModal(plan)}
-                      >
-                        CHỈNH SỬA (TẠO v{plan.versionNo + 1})
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="rounded-lg border-white/[0.1] bg-white/[0.03] px-3 py-2 text-[11px] hover:border-white/[0.2] hover:bg-white/[0.06]"
-                      onClick={() =>
-                        setExpandedHistoryPlanId(isHistoryOpen ? null : plan.id)
-                      }
-                    >
-                      {isHistoryOpen
-                        ? `ẨN LỊCH SỬ (${versions.length})`
-                        : 'LỊCH SỬ PHIÊN BẢN'}
-                    </Button>
-                    {canUseAi && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="rounded-lg border-white/[0.1] bg-white/[0.03] px-3 py-2 text-[11px] hover:border-white/[0.2] hover:bg-white/[0.06]"
-                        onClick={() =>
-                          onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, { classId: plan.classId })
-                        }
-                      >
-                        GỢI Ý AI THÊM
-                      </Button>
-                    )}
-                    {canMutatePlan(plan) && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="rounded-lg border-status-danger/40 bg-transparent px-3 py-2 text-[11px] text-status-danger hover:border-status-danger hover:bg-status-danger/10"
-                        onClick={() => {
-                          setDeleteError(null)
-                          setDeletingPlan(plan)
-                        }}
-                      >
-                        XÓA
-                      </Button>
-                    )}
-                  </div>
-                </div>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm text-text-primary">
+              <span className="font-semibold">{plan.className}</span>
+              <span className="text-text-muted"> · {scopeLabel}</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-secondary">
+              <span className="tabular-nums">{formatEffectiveRange(shown.effectiveDate, shown.effectiveTo)}</span>
+              {!viewedOld && <EffectiveState from={shown.effectiveDate} to={shown.effectiveTo} />}
+              <span className="text-xs text-text-muted tabular-nums">
+                {viewedOld ? 'Lưu lúc' : 'Cập nhật'} {formatDateTimeVn(shown.updatedAt)}
+              </span>
+            </div>
+          </div>
 
-                <TrainingPlanContentView content={plan.content} />
+          {viewedVersion?.changeNote && !viewedVersion.changeNote.includes(formatEffectiveRange(viewedVersion.effectiveDate, viewedVersion.effectiveTo)) && (
+            <p className="rounded-lg border border-border-default bg-bg-elevated px-3.5 py-2.5 text-sm text-text-secondary">
+              <span className="font-semibold text-text-primary">Ghi chú thay đổi: </span>{viewedVersion.changeNote}
+            </p>
+          )}
 
-                {isHistoryOpen && (
-                  <div className="flex flex-col gap-2.5 border-t border-white/[0.07] pt-3.5">
-                    <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
-                      Lịch sử các phiên bản
-                    </h3>
-                    {isVersionsLoading ? (
-                      <ListRowsSkeleton rows={3} label="Đang tải lịch sử phiên bản..." />
-                    ) : versionsError ? (
-                      <p className="font-sans text-[12px] text-status-danger">{versionsError}</p>
-                    ) : versions.length === 0 ? (
-                      <p className="font-sans text-[12px] text-text-muted">
-                        Chưa có bản ghi lịch sử phiên bản cho kế hoạch này.
-                      </p>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        {versions.map((ver) => {
-                          const verKey = `${plan.id}-v${ver.versionNo}`
-                          const isContentOpen = Boolean(expandedVersionKeys[verKey])
-                          return (
-                            <div
-                              key={verKey}
-                              className="flex flex-col gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2.5"
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="whitespace-nowrap font-display text-[13px] font-bold text-[#ff7a00]">
-                                      v{ver.versionNo}
-                                    </span>
-                                    <span className="font-sans text-[13px] font-semibold text-text-primary">
-                                      {ver.title}
-                                    </span>
-                                  </div>
-                                  {ver.changeNote && (
-                                    <p className="font-sans text-[12px] text-text-secondary">
-                                      {ver.changeNote}
-                                    </p>
-                                  )}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2.5">
-                                  <span className="whitespace-nowrap font-sans text-[11px] tabular-nums text-text-muted">
-                                    Hiệu lực {formatEffectiveRange(ver.effectiveDate, ver.effectiveTo)} ·{' '}
-                                    {formatDateTimeVn(ver.createdAt)}
-                                  </span>
-                                  {ver.content && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleVersionContent(verKey)}
-                                      className="cursor-pointer whitespace-nowrap font-sans text-[11px] font-semibold text-[#ff7a00] hover:underline"
-                                    >
-                                      {isContentOpen ? 'Ẩn nội dung' : 'Xem nội dung'}
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                              {isContentOpen && ver.content && (
-                                <TrainingPlanContentView content={ver.content} compact />
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </motion.article>
+          <section className="flex flex-col gap-3" aria-label="Nội dung kế hoạch">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="text-base font-semibold text-text-primary">Nội dung buổi tập</h3>
+              <p className="text-sm text-text-muted">
+                {summary.exerciseCount} bài tập{summary.fullyTimed && summary.totalMinutes ? ` · tổng ${summary.totalMinutes} phút` : ''}
+              </p>
+            </div>
+            <TrainingPlanContentView content={shown.content} timeline />
+          </section>
+        </div>
+      </ManagementDialog>
     )
   }
 
@@ -1141,52 +1133,12 @@ export function CoachTrainingPlansPage({
               + TẠO KẾ HOẠCH MỚI
             </Button>
           )}
-          {canUseAi && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                onNavigate(ROUTES.COACH.AI_RECOMMENDATIONS, {
-                  classId: selectedClassId || coachClasses[0]?.id || '',
-                })
-              }
-            >
-              GỢI Ý BÀI TẬP AI
-            </Button>
-          )}
         </div>
       }
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-sans text-[12px] font-medium text-text-secondary">
-            Lọc theo lớp:
-          </span>
-          <Select
-            value={selectedClassId}
-            onChange={(e) => {
-              setSelectedClassId(e.target.value)
-              // The member filter belongs to the previous class's members.
-              setMemberFilterId('')
-            }}
-            className="h-[38px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-          >
-            <option value="">Tất cả lớp phụ trách ({coachClasses.length})</option>
-            {coachClasses.map((cls) => (
-              <option key={cls.id} value={cls.id}>
-                {cls.name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-
       {classesError && (
-        <div
-          role="alert"
-          className="mb-5 flex flex-col items-start gap-3 rounded-xl border border-status-danger/50 bg-[#0e0e12]/90 p-5 backdrop-blur-md"
-        >
-          <p className="font-sans text-[14px] text-text-primary">{classesError}</p>
+        <div role="alert" className="mb-4 flex flex-col items-start gap-3 rounded-xl border border-status-danger/50 bg-[#0e0e12]/90 p-5 backdrop-blur-md">
+          <p className="text-sm text-text-primary">{classesError}</p>
           <Button
             type="button"
             variant="secondary"
@@ -1201,136 +1153,70 @@ export function CoachTrainingPlansPage({
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Lọc theo phạm vi kế hoạch"
-          className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1"
-        >
-          {(
-            [
-              ['ALL', `Tất cả (${totalCount})`],
-              ['CLASS', `Cả lớp (${classPlans.length})`],
-              ['MEMBER', `Cá nhân (${memberPlans.length})`],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              data-testid={`plan-scope-${value}`}
-              aria-selected={scopeTab === value}
-              onClick={() => setScopeTab(value)}
-              className={[
-                'inline-flex min-h-[34px] cursor-pointer items-center whitespace-nowrap rounded-md px-3.5 font-sans text-[12px] font-semibold tabular-nums transition-colors',
-                scopeTab === value
-                  ? 'bg-[#ff7a00] text-[#090a0f]'
-                  : 'text-text-secondary hover:bg-white/[0.04] hover:text-text-primary',
-              ].join(' ')}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {scopeTab !== 'CLASS' && memberFilterOptions.length > 0 && (
-          <label className="flex items-center gap-2">
-            <span className="font-sans text-[12px] font-medium text-text-secondary">
-              Học viên:
-            </span>
-            <Select
-              value={memberFilterId}
-              onChange={(e) => setMemberFilterId(e.target.value)}
-              aria-label="Lọc kế hoạch cá nhân theo học viên"
-              className="h-[36px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
-            >
-              <option value="">Tất cả học viên</option>
-              {memberFilterOptions.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          </label>
+      <PaginatedRows rows={visiblePlans} resetKey={`${selectedClassId}|${scopeTab}|${memberFilterId}`} sorts={PLAN_SORTS} sortInHeaders
+        searchLabel="Tìm kế hoạch" searchPlaceholder="Tìm theo tên kế hoạch, lớp, học viên…"
+        toolbarFrame
+        extraFiltered={Boolean(selectedClassId || scopeTab !== 'ALL' || memberFilterId)}
+        onClear={() => { setSelectedClassId(''); setScopeTab('ALL'); setMemberFilterId('') }}
+        toolbarExtra={(
+          <>
+            <ToolbarField label="Lớp học">
+              <Select aria-label="Lọc kế hoạch theo lớp" value={selectedClassId} className={managementControl}
+                onChange={(e) => {
+                  setSelectedClassId(e.target.value)
+                  // The member filter belongs to the previous class's members.
+                  setMemberFilterId('')
+                }}>
+                <option value="">Tất cả lớp phụ trách ({coachClasses.length})</option>
+                {coachClasses.map((cls) => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
+              </Select>
+            </ToolbarField>
+            <ToolbarField label="Phạm vi">
+              <div role="tablist" aria-label="Lọc theo phạm vi kế hoạch" className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ['ALL', `Tất cả (${classPlans.length + memberPlans.length})`],
+                    ['CLASS', `Cả lớp (${classPlans.length})`],
+                    ['MEMBER', `Cá nhân (${memberPlans.length})`],
+                  ] as const
+                ).map(([value, label]) => (
+                  <button key={value} type="button" role="tab" data-testid={`plan-scope-${value}`}
+                    aria-selected={scopeTab === value} onClick={() => setScopeTab(value)}
+                    className={`${filterTab} grow tabular-nums`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </ToolbarField>
+            {scopeTab !== 'CLASS' && memberFilterOptions.length > 0 && (
+              <ToolbarField label="Học viên">
+                <Select value={memberFilterId} onChange={(e) => setMemberFilterId(e.target.value)}
+                  aria-label="Lọc kế hoạch cá nhân theo học viên" className={managementControl}>
+                  <option value="">Tất cả học viên</option>
+                  {memberFilterOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </Select>
+              </ToolbarField>
+            )}
+          </>
         )}
-      </div>
+        searchText={(plan) => `${plan.title} ${plan.className} ${plan.memberName ?? ''}`}>
+        {(visible, pagination) => (
+          <ManagementTable label="Danh sách kế hoạch tập luyện" headers={PLAN_COLUMNS} columnSorts={PLAN_COLUMN_SORTS}
+            busy={plansLoading} footer={pagination}>
+            {visible.length ? visible.map(renderPlanRow) : (
+              <ManagementTableState columns={PLAN_COLUMNS.length}
+                resource={plansLoading ? { status: 'loading' } : plansError ? { status: 'error', message: plansError } : { status: 'ready', data: [] }}
+                unavailable="Danh sách kế hoạch chưa khả dụng." onRetry={() => void loadPlans()}
+                empty={plans.length || memberFilterId || scopeTab !== 'ALL'
+                  ? 'Chưa có kế hoạch nào khớp bộ lọc hiện tại.'
+                  : 'Chưa có kế hoạch tập luyện nào cho lớp này.'}
+                onClear={memberFilterId || scopeTab !== 'ALL' ? () => { setMemberFilterId(''); setScopeTab('ALL') } : undefined} />
+            )}
+          </ManagementTable>
+        )}
+      </PaginatedRows>
 
-      {plansLoading ? (
-        <CardGridSkeleton count={2} columns={2} label="Đang tải kế hoạch tập luyện..." />
-      ) : plansError ? (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-3 rounded-xl border border-status-danger/50 bg-[#0e0e12]/90 p-5 backdrop-blur-md"
-        >
-          <p className="font-sans text-[14px] text-text-primary">{plansError}</p>
-          <Button type="button" variant="secondary" onClick={() => void loadPlans()}>
-            THỬ LẠI
-          </Button>
-        </div>
-      ) : totalCount === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-white/[0.12] bg-[#0e0e12]/90 p-8 text-center backdrop-blur-md">
-          <p className="font-sans text-[14px] text-text-muted">
-            {memberFilterId || scopeTab !== 'ALL'
-              ? 'Chưa có kế hoạch nào khớp bộ lọc hiện tại.'
-              : 'Chưa có kế hoạch tập luyện nào cho lớp này.'}
-          </p>
-          {(memberFilterId || scopeTab !== 'ALL') && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setMemberFilterId('')
-                setScopeTab('ALL')
-              }}
-            >
-              XÓA BỘ LỌC
-            </Button>
-          )}
-
-        </div>
-      ) : (
-        <motion.div
-          key={scopeTab}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2 }}
-          className="flex flex-col gap-7"
-        >
-          {(scopeTab === 'CLASS' || (scopeTab === 'ALL' && classPlans.length > 0)) && (
-            <section aria-labelledby="plans-class-heading" className="flex flex-col gap-4">
-              <h2
-                id="plans-class-heading"
-                className="font-display text-[16px] font-bold tracking-[-0.01em] text-text-secondary"
-              >
-                Kế hoạch chung của lớp
-              </h2>
-              {classPlans.length === 0 ? (
-                <p className="font-sans text-[13px] text-text-muted">
-                  Chưa có kế hoạch chung cho lớp.
-                </p>
-              ) : (
-                classPlans.map(renderPlanCard)
-              )}
-            </section>
-          )}
-          {(scopeTab === 'MEMBER' || (scopeTab === 'ALL' && memberPlans.length > 0)) && (
-            <section aria-labelledby="plans-member-heading" className="flex flex-col gap-4">
-              <h2
-                id="plans-member-heading"
-                className="font-display text-[16px] font-bold tracking-[-0.01em] text-text-secondary"
-              >
-                Kế hoạch riêng theo học viên
-              </h2>
-              {memberPlans.length === 0 ? (
-                <p className="font-sans text-[13px] text-text-muted">
-                  Chưa có kế hoạch riêng cho học viên nào.
-                </p>
-              ) : (
-                memberPlans.map(renderPlanCard)
-              )}
-            </section>
-          )}
-        </motion.div>
-      )}
+      {detailPlan && renderPlanDetail(detailPlan)}
 
       <ConfirmDestructiveModal
         open={deletingPlan !== null}
@@ -1338,7 +1224,7 @@ export function CoachTrainingPlansPage({
         description={
           deletingPlan
             ? `Kế hoạch "${deletingPlan.title}" sẽ bị gỡ khỏi lớp ${deletingPlan.className}${
-                deletingPlan.scope === AI_RECOMMENDATION_SCOPE.Member
+                deletingPlan.scope === TRAINING_PLAN_SCOPE.Member
                   ? ` và khỏi học viên ${deletingPlan.memberName ?? ''}`
                   : ' và học viên không còn thấy kế hoạch này'
               }. Hành động này không thể hoàn tác từ giao diện.`
@@ -1356,6 +1242,7 @@ export function CoachTrainingPlansPage({
       {/* Create Training Plan Modal */}
       {createOpen && (
         <ManagementDialog
+          size="wide"
           title="Tạo kế hoạch tập luyện mới"
           onClose={() => {
             if (!isCreating) setCreateOpen(false)
@@ -1370,12 +1257,12 @@ export function CoachTrainingPlansPage({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Lớp học *
+                    Lớp học <span className="text-brand-orange">*</span>
                   </span>
                   <Select
                     value={createClassId}
                     onChange={(e) => handleCreateClassChange(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     {coachClasses.map((cls) => (
                       <option key={cls.id} value={cls.id}>
@@ -1387,7 +1274,7 @@ export function CoachTrainingPlansPage({
 
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Phạm vi áp dụng *
+                    Phạm vi áp dụng <span className="text-brand-orange">*</span>
                   </span>
                   <Select
                     data-testid="plan-create-scope"
@@ -1396,7 +1283,7 @@ export function CoachTrainingPlansPage({
                       const scope = e.target.value === 'MEMBER' ? 'MEMBER' : 'CLASS'
                       if (resetPlanTarget(scope === 'CLASS' ? coachClasses.find(c => c.id === createClassId)?.syllabus ?? '' : '')) setCreateScope(scope)
                     }}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     <option value="CLASS">Cả lớp</option>
                     <option value="MEMBER">Cá nhân học viên</option>
@@ -1407,12 +1294,12 @@ export function CoachTrainingPlansPage({
               {createScope === 'MEMBER' && (
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Học viên áp dụng *
+                    Học viên áp dụng <span className="text-brand-orange">*</span>
                   </span>
                   <Select
                     value={createMemberId}
                     onChange={(e) => { if (resetPlanTarget('')) setCreateMemberId(e.target.value) }}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   >
                     {createClassObj?.members.length ? (
                       createClassObj.members.map((m) => (
@@ -1452,7 +1339,7 @@ export function CoachTrainingPlansPage({
 
               <label className="flex flex-col gap-1">
                 <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                  Tiêu đề giáo án * ({createTitle.length}/{TITLE_MAX_LENGTH})
+                  Tiêu đề giáo án <span className="text-brand-orange">*</span> ({createTitle.length}/{TITLE_MAX_LENGTH})
                 </span>
                 <input
                   type="text"
@@ -1461,21 +1348,21 @@ export function CoachTrainingPlansPage({
                   maxLength={TITLE_MAX_LENGTH}
                   onChange={(e) => setCreateTitle(e.target.value)}
                   placeholder="Ví dụ: Giáo án tuần 3-4: Nâng sức bền và kỹ thuật thở"
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Ngày hiệu lực *
+                    Ngày hiệu lực <span className="text-brand-orange">*</span>
                   </span>
                   <DatePicker
                     value={createEffectiveDate}
                     min={createClassObj?.startDate?.slice(0, 10)}
                     max={createClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setCreateEffectiveDate(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
 
@@ -1488,7 +1375,7 @@ export function CoachTrainingPlansPage({
                     min={createEffectiveDate || createClassObj?.startDate?.slice(0, 10)}
                     max={createClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setCreateEffectiveTo(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
               </div>
@@ -1536,6 +1423,7 @@ export function CoachTrainingPlansPage({
       {/* Edit Training Plan Modal (creates next version snapshot) */}
       {editingPlan && (
         <ManagementDialog
+          size="wide"
           title="Chỉnh sửa kế hoạch tập luyện"
           onClose={() => {
             if (!isUpdating) setEditingPlan(null)
@@ -1547,33 +1435,33 @@ export function CoachTrainingPlansPage({
             }}
             className="flex flex-col gap-3.5"
           >
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.05em] text-[#ff7a00]">
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-brand-orange">
               CẬP NHẬT PHIÊN BẢN v{editingPlan.versionNo} → v{editingPlan.versionNo + 1}
             </p>
               <label className="flex flex-col gap-1">
                 <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                  Tiêu đề giáo án * ({editTitle.length}/{TITLE_MAX_LENGTH})
+                  Tiêu đề giáo án <span className="text-brand-orange">*</span> ({editTitle.length}/{TITLE_MAX_LENGTH})
                 </span>
                 <input
                   type="text"
                   value={editTitle}
                   maxLength={TITLE_MAX_LENGTH}
                   onChange={(e) => setEditTitle(e.target.value)}
-                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                  className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                 />
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
                   <span className="font-sans text-[12px] font-semibold text-text-secondary">
-                    Ngày hiệu lực *
+                    Ngày hiệu lực <span className="text-brand-orange">*</span>
                   </span>
                   <DatePicker
                     value={editEffectiveDate}
                     min={editClassObj?.startDate?.slice(0, 10)}
                     max={editClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setEditEffectiveDate(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
 
@@ -1586,7 +1474,7 @@ export function CoachTrainingPlansPage({
                     min={editEffectiveDate || editClassObj?.startDate?.slice(0, 10)}
                     max={editClassObj?.endDate?.slice(0, 10)}
                     onChange={(e) => setEditEffectiveTo(e.target.value)}
-                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-[#ff7a00] focus:outline-none"
+                    className="h-[40px] rounded-lg border border-white/[0.09] bg-[#0b0d12] px-3 font-sans text-[13px] text-text-primary focus:border-brand-orange focus:outline-none"
                   />
                 </label>
               </div>

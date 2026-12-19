@@ -462,7 +462,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
     }
 
     [Fact]
-    public async Task CheckInRejectsLockedButAllowsPendingActivationAndExcludesOverdueActivePlan()
+    public async Task CheckInRequiresValidPlanOrClassEvenWhenForced()
     {
         var member = new User { Id = 55, FullName = "Trần Văn Khóa", Status = AccountStatusCodes.Locked };
         var overduePlan = new SCMS.Domain.Entities.Membership
@@ -486,12 +486,21 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
         await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(new CreateCheckInRequest { MemberId = 55 }));
         Assert.Empty(checkInRepo.Added);
         member.Status = AccountStatusCodes.PendingActivation;
-        CheckInResultDto result = await service.CreateAsync(new CreateCheckInRequest { MemberId = 55 });
+        var request = new CreateCheckInRequest { MemberId = 55, Force = true };
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
+        overduePlan.EndDate = ScheduleTimeHelper.TodayVietnam();
+        overduePlan.Status = MembershipStatuses.PendingStart;
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
+        Assert.Empty(checkInRepo.Added);
 
+        overduePlan.Status = MembershipStatuses.Active;
+        CheckInResultDto result = await service.CreateAsync(request);
         Assert.Equal(55, result.MemberId);
         Assert.Single(checkInRepo.Added);
-        // Overdue ACTIVE membership is not treated as actively valid.
         Assert.Equal(overduePlan.EndDate, result.ExpiresOn);
+        member.Status = AccountStatusCodes.Locked;
+        await Assert.ThrowsAsync<BusinessException>(() => service.CreateAsync(request));
+        Assert.Single(checkInRepo.Added);
     }
 
     [Fact]
@@ -859,6 +868,7 @@ public class SrsAlignmentAndUploadsTests : IClassFixture<AuthPostgresFixture>
 
     private sealed class FakeCheckInRepo : ICheckInRepository
     {
+        public Task<bool> HasCurrentEnrollmentAsync(int memberId, CancellationToken ct = default) => Task.FromResult(false);
         public List<CheckIn> Added { get; } = [];
         public Task<(IReadOnlyList<CheckIn> Items, int TotalCount)> GetPagedAsync(int? memberId, DateTime? fromUtc, DateTime? toUtc, int page, int pageSize, CancellationToken ct = default) => Task.FromResult<(IReadOnlyList<CheckIn>, int)>(([], 0));
         public void Add(CheckIn checkIn) { checkIn.Id = 101; Added.Add(checkIn); }

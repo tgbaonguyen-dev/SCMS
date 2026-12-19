@@ -1,4 +1,7 @@
 import { filterRow } from '@/components/ui/PortalFilters'
+import { MANAGEMENT_PAGE_SIZE } from '@/features/management/managementQuery'
+import { managementRow } from '@/components/management/managementPresentation'
+import { ManagementTable } from '@/components/management/ManagementTable'
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
@@ -24,11 +27,15 @@ import { exportReportFileApi } from '@/features/reporting/api/managerApi'
 import {
   ClassOccupancyChart,
   RevenueActivityChart,
-  RevenueMixDonut,
+  RevenueComparison,
 } from '@/features/reporting/components/ManagerAnalyticsCharts'
 import { useReportCatalog } from '@/features/reporting/hooks/useReportCatalog'
 import { useReportData } from '@/features/reporting/hooks/useReportData'
 import type {
+  AttendanceReportDto,
+  ClassesReportDto,
+  MembersReportDto,
+  RevenueReportDto,
   ReportExportFormat,
   ReportTabType,
 } from '@/features/reporting/types/manager.types'
@@ -110,6 +117,79 @@ function FilterSelect({ label, value, choices, onChange, disabled, testId }: Fil
 }
 
 /** Report workspace shared by the Manager, Receptionist and Coach portals (authorized tabs only). */
+type ClassRow = ClassesReportDto['classes'][number]
+type ExpiringRow = MembersReportDto['expiringMemberships'][number]
+type PlanRow = RevenueReportDto['byMembershipPlan'][number]
+type SportRow = RevenueReportDto['bySport'][number]
+type CollectorRow = RevenueReportDto['cashByCollector'][number]
+type AttendanceRow = AttendanceReportDto['byClass'][number]
+
+const byText = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').localeCompare(b ?? '', 'vi')
+
+const EXPIRING_VIEW = {
+  searchText: (row: ExpiringRow) => `${row.memberName} ${row.membershipId}`,
+  searchLabel: 'Tìm gói sắp hết hạn',
+  sorts: [
+    { key: 'soon', label: 'Sắp hết hạn trước', compare: (a: ExpiringRow, b: ExpiringRow) => a.daysLeft - b.daysLeft },
+    { key: 'late', label: 'Còn nhiều ngày trước', compare: (a: ExpiringRow, b: ExpiringRow) => b.daysLeft - a.daysLeft },
+    { key: 'name', label: 'Học viên A → Z', compare: (a: ExpiringRow, b: ExpiringRow) => byText(a.memberName, b.memberName) },
+  ],
+}
+
+const CLASS_VIEW = {
+  searchText: (row: ClassRow) => `${row.className} ${row.sportName ?? ''} ${row.coachName ?? ''}`,
+  searchLabel: 'Tìm lớp, môn học hoặc huấn luyện viên',
+  sorts: [
+    { key: 'name', label: 'Lớp A → Z', compare: (a: ClassRow, b: ClassRow) => byText(a.className, b.className) },
+    { key: 'fill-desc', label: 'Lấp đầy: cao → thấp', compare: (a: ClassRow, b: ClassRow) => b.fillRatePct - a.fillRatePct },
+    { key: 'fill-asc', label: 'Lấp đầy: thấp → cao', compare: (a: ClassRow, b: ClassRow) => a.fillRatePct - b.fillRatePct },
+    { key: 'class-rating', label: 'Điểm lớp: cao → thấp', compare: (a: ClassRow, b: ClassRow) => (b.avgClassRating ?? -1) - (a.avgClassRating ?? -1) },
+    { key: 'coach-rating', label: 'Điểm HLV: cao → thấp', compare: (a: ClassRow, b: ClassRow) => (b.avgCoachRating ?? -1) - (a.avgCoachRating ?? -1) },
+  ],
+}
+
+const PLAN_VIEW = {
+  searchText: (row: PlanRow) => row.planName,
+  searchLabel: 'Tìm gói thành viên',
+  sorts: [
+    { key: 'amount', label: 'Doanh thu: cao → thấp', compare: (a: PlanRow, b: PlanRow) => b.amountVnd - a.amountVnd },
+    { key: 'orders', label: 'Số đơn: cao → thấp', compare: (a: PlanRow, b: PlanRow) => b.orderCount - a.orderCount },
+    { key: 'name', label: 'Gói A → Z', compare: (a: PlanRow, b: PlanRow) => byText(a.planName, b.planName) },
+  ],
+}
+
+const SPORT_VIEW = {
+  searchText: (row: SportRow) => row.sportName,
+  searchLabel: 'Tìm bộ môn',
+  sorts: [
+    { key: 'amount', label: 'Doanh thu: cao → thấp', compare: (a: SportRow, b: SportRow) => b.amountVnd - a.amountVnd },
+    { key: 'orders', label: 'Lượt đăng ký: cao → thấp', compare: (a: SportRow, b: SportRow) => b.orderCount - a.orderCount },
+    { key: 'name', label: 'Môn A → Z', compare: (a: SportRow, b: SportRow) => byText(a.sportName, b.sportName) },
+  ],
+}
+
+const COLLECTOR_VIEW = {
+  searchText: (row: CollectorRow) => `${row.collectorName} ${row.date}`,
+  searchLabel: 'Tìm nhân viên thu tiền',
+  sorts: [
+    { key: 'date-desc', label: 'Ngày: mới → cũ', compare: (a: CollectorRow, b: CollectorRow) => b.date.localeCompare(a.date) },
+    { key: 'date-asc', label: 'Ngày: cũ → mới', compare: (a: CollectorRow, b: CollectorRow) => a.date.localeCompare(b.date) },
+    { key: 'amount', label: 'Số tiền: cao → thấp', compare: (a: CollectorRow, b: CollectorRow) => b.cashAmountVnd - a.cashAmountVnd },
+    { key: 'name', label: 'Nhân viên A → Z', compare: (a: CollectorRow, b: CollectorRow) => byText(a.collectorName, b.collectorName) },
+  ],
+}
+
+const ATTENDANCE_VIEW = {
+  searchText: (row: AttendanceRow) => `${row.className} ${row.sportName ?? ''} ${row.coachName ?? ''}`,
+  searchLabel: 'Tìm lớp, môn học hoặc huấn luyện viên',
+  sorts: [
+    { key: 'name', label: 'Lớp A → Z', compare: (a: AttendanceRow, b: AttendanceRow) => byText(a.className, b.className) },
+    { key: 'rate-desc', label: 'Tỷ lệ có mặt: cao → thấp', compare: (a: AttendanceRow, b: AttendanceRow) => b.attendanceRatePct - a.attendanceRatePct },
+    { key: 'rate-asc', label: 'Tỷ lệ có mặt: thấp → cao', compare: (a: AttendanceRow, b: AttendanceRow) => a.attendanceRatePct - b.attendanceRatePct },
+    { key: 'absent', label: 'Vắng nhiều nhất', compare: (a: AttendanceRow, b: AttendanceRow) => b.absentCount - a.absentCount },
+  ],
+}
+
 export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavigate, onLoggedOut }: ReportsWorkspaceProps) {
   const { session } = useAuth()
   const { showToast } = useToast()
@@ -184,6 +264,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
 
   const dateError = validateDateRange(filters.fromDate, filters.toDate)
   const query = useMemo(() => buildReportQuery(activeTab, filters, role), [activeTab, filters, role])
+  const reportPageSize = role === USER_ROLE.Receptionist ? MANAGEMENT_PAGE_SIZE : undefined
   const currentKey = reportQueryKey(activeTab, query)
   const {
     reports,
@@ -289,7 +370,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
     <Layout {...layoutProps}>
       <div className="flex flex-col gap-[20px]">
         {/* Tabs + Shared Filter Bar */}
-        <div className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[16px] backdrop-blur-md">
+        <div className="flex flex-wrap items-end justify-between gap-[14px] rounded-[8px] border border-border-default bg-bg-card p-[16px] backdrop-blur-md">
           <div className="flex flex-wrap gap-[8px]" role="tablist" aria-label="Nhóm báo cáo">
             {REPORT_TABS.filter((tab) => tabs.includes(tab.id)).map((tab) => {
               const isActive = tab.id === activeTab
@@ -468,7 +549,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
         {dataStatus === 'ready' && !hasExportData && (
           <p
             data-testid="report-empty"
-            className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-[16px] py-[14px] text-center font-sans text-[13px] text-text-muted"
+            className="rounded-[8px] border border-border-default bg-bg-card px-[16px] py-[14px] text-center font-sans text-[13px] text-text-muted"
           >
             Không có dữ liệu phù hợp với bộ lọc đã chọn. Hãy thay đổi bộ lọc hoặc khoảng thời gian.
           </p>
@@ -485,12 +566,12 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             transition={{ duration: 0.25 }}
             className="flex flex-col gap-[20px]"
           >
-            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
+            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
               <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Thành viên mới
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <p className="text-kpi font-bold tabular-nums text-text-primary">
                   <AnimatedNumber value={membersReport.totalNewMembers} />
                 </p>
               </div>
@@ -498,7 +579,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Gói đang hiệu lực
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-emerald-400">
+                <p className="text-kpi font-bold tabular-nums text-emerald-400">
                   <AnimatedNumber value={membersReport.activeMemberships} />
                 </p>
               </div>
@@ -506,7 +587,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Gói sắp hết hạn
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-amber-400">
+                <p className="text-kpi font-bold tabular-nums text-amber-400">
                   <AnimatedNumber value={membersReport.expiringSoonCount} />
                 </p>
               </div>
@@ -514,7 +595,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Tổng lượt check-in
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-brand-orange">
+                <p className="text-kpi font-bold tabular-nums text-brand-orange">
                   <AnimatedNumber value={membersReport.totalCheckIns} />
                 </p>
               </div>
@@ -529,53 +610,41 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             />
 
             {/* Expiring Memberships Table */}
-            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-              <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+            <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+              <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                 Danh sách gói thành viên sắp hết hạn
               </h3>
-              <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                <PaginatedRows rows={membersReport.expiringMemberships}>
-                  {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Học viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Mã gói thành viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày hết hạn</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Còn lại</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {membersReport.expiringMemberships.length === 0 && (
-                            <tr>
-                              <td colSpan={4} className="px-4 py-6 text-center text-text-muted">
-                                Không có gói thành viên sắp hết hạn.
-                              </td>
-                            </tr>
-                          )}
-                          {pageRows.map((m) => (
-                            <tr key={m.membershipId} data-testid="report-expiring-row" className="transition-colors hover:bg-white/[0.03]">
-                              <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
-                                {m.memberName}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 font-mono text-text-secondary">
-                                #{m.membershipId}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(m.endDate)}
-                                {m.hasRenewal && <span className="ml-2 text-emerald-400">Đã gia hạn</span>}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-amber-400">
-                                {m.daysLeft} ngày
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={membersReport.expiringMemberships}
+                  {...EXPIRING_VIEW}>
+                  {(pageRows, pagination) => (
+                    <ManagementTable footer={pagination} label="Gói sắp hết hạn" headers={['Học viên', 'Mã gói thành viên', 'Ngày hết hạn', { label: 'Còn lại', align: 'right' }]}>
+                    {membersReport.expiringMemberships.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-6 text-center text-text-muted">
+                          Không có gói thành viên sắp hết hạn.
+                        </td>
+                      </tr>
+                    )}
+                    {pageRows.map((m) => (
+                      <tr key={m.membershipId} data-testid="report-expiring-row" className={managementRow}>
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
+                          {m.memberName}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-sans text-text-secondary">
+                          #{m.membershipId}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(m.endDate)}
+                          {m.hasRenewal && <span className="ml-2 text-emerald-400">Đã gia hạn</span>}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-amber-400">
+                          {m.daysLeft} ngày
+                        </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
-              </div>
             </section>
           </motion.div>
         )}
@@ -589,12 +658,12 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             transition={{ duration: 0.25 }}
             className="flex flex-col gap-[20px]"
           >
-            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
+            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
               <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Tổng số lớp
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <p className="text-kpi font-bold tabular-nums text-text-primary">
                   <AnimatedNumber value={classesReport.totalClasses} />
                 </p>
               </div>
@@ -602,7 +671,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Tỷ lệ lấp đầy trung bình
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-brand-orange">
+                <p className="text-kpi font-bold tabular-nums text-brand-orange">
                   <AnimatedNumber value={classesReport.avgFillRatePct} decimals={1} suffix="%" />
                 </p>
               </div>
@@ -610,7 +679,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Lớp dưới sĩ số tối thiểu
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-amber-400">
+                <p className="text-kpi font-bold tabular-nums text-amber-400">
                   <AnimatedNumber value={classesReport.lowEnrollmentCount} />
                 </p>
               </div>
@@ -618,7 +687,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Buổi chưa ghi kết quả
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-rose-400">
+                <p className="text-kpi font-bold tabular-nums text-rose-400">
                   <AnimatedNumber value={classesReport.missingResultSessionsCount} />
                 </p>
               </div>
@@ -632,91 +701,64 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
               }
             />
 
-            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-              <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+            <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+              <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                 Sĩ số, buổi học và đánh giá từng lớp
               </h3>
-              <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                <PaginatedRows rows={classesReport.classes}>
-                  {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Lớp học</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Môn học</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Huấn luyện viên</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Trạng thái</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Sĩ số</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Buổi chuẩn</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Buổi thực tế</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Đã học / Thiếu kết quả</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Lấp đầy</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm lớp</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Điểm HLV</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {classesReport.classes.length === 0 && (
-                            <tr>
-                              <td colSpan={11} className="px-4 py-6 text-center text-text-muted">
-                                Không có lớp nào phù hợp với bộ lọc.
-                              </td>
-                            </tr>
-                          )}
-                          {pageRows.map((cls) => (
-                            <tr key={cls.classId} data-testid="report-class-row" className="transition-colors hover:bg-white/[0.03]">
-                              <td className="min-w-[180px] px-4 py-3 font-medium text-text-primary">
-                                {cls.className}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
-                                {cls.sportName ?? '—'}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
-                                {cls.coachName ?? '—'}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3">
-                                <span className="rounded-full bg-bg-elevated px-[8px] py-[2px] text-[11px] font-semibold text-text-secondary">
-                                  {formatClassStatusVn(cls.status)}
-                                </span>
-                              </td>
-                              <td className="report-number whitespace-nowrap px-4 py-3 tabular-nums text-text-primary">
-                                {cls.enrolledCount}/{cls.maxStudents}
-                              </td>
-                              <td className="report-number px-4 py-3 tabular-nums">{cls.standardSessions}</td>
-                              <td className="report-number px-4 py-3 tabular-nums">{cls.actualSessions}</td>
-                              <td className="report-number px-4 py-3 tabular-nums">{cls.completedSessions} / {cls.unrecordedSessions}</td>
-                              <td className="report-number whitespace-nowrap px-4 py-3">
-                                <div className="report-fill flex items-center gap-[8px]">
-                                  <div className="h-[6px] w-[72px] overflow-hidden rounded-full bg-bg-elevated">
-                                    <div
-                                      className={`h-full rounded-full ${
-                                        cls.isLowEnrollment
-                                          ? 'bg-amber-400'
-                                          : 'bg-brand-orange'
-                                      }`}
-                                      style={{ width: `${Math.min(100, cls.fillRatePct)}%` }}
-                                    />
-                                  </div>
-                                  <span className="text-[12px] font-semibold tabular-nums text-text-primary">
-                                    {cls.fillRatePct.toFixed(1)}%
-                                  </span>
-                                </div>
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
-                                {cls.avgClassRating ? `${cls.avgClassRating.toFixed(1)}★` : '—'}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
-                                {cls.avgCoachRating ? `${cls.avgCoachRating.toFixed(1)}★` : '—'}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={classesReport.classes}
+                  {...CLASS_VIEW}>
+                  {(pageRows, pagination) => (
+                    <ManagementTable footer={pagination} label="Chi tiết theo lớp" headers={['Lớp học', 'Môn học', 'Huấn luyện viên', 'Trạng thái', 'Sĩ số và lấp đầy', 'Đã học', 'Chuẩn', 'Thiếu kết quả', { label: 'Điểm lớp', align: 'right' }, { label: 'Điểm HLV', align: 'right' }]}>
+                    {classesReport.classes.length === 0 && (
+                      <tr>
+                        <td colSpan={10} className="px-4 py-6 text-center text-text-muted">
+                          Không có lớp nào phù hợp với bộ lọc.
+                        </td>
+                      </tr>
+                    )}
+                    {pageRows.map((cls) => (
+                      <tr key={cls.classId} data-testid="report-class-row" className={managementRow}>
+                        <td className="min-w-[160px] px-3 py-3 font-medium text-text-primary">
+                          {cls.className}
+                        </td>
+                        <td className="px-3 py-3 text-text-secondary">
+                          {cls.sportName ?? '—'}
+                        </td>
+                        <td className="px-3 py-3 text-text-secondary">
+                          {cls.coachName ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <span className="rounded-full bg-bg-elevated px-[8px] py-[2px] text-xs font-semibold text-text-secondary">
+                            {formatClassStatusVn(cls.status)}
+                          </span>
+                        </td>
+                        <td className="min-w-[132px] px-3 py-3">
+                          <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                            <span className="font-medium text-text-primary">{cls.enrolledCount}/{cls.maxStudents}</span>
+                            <span className="text-xs font-semibold text-text-primary">{cls.fillRatePct.toFixed(1)}%</span>
+                          </div>
+                          <div className="mt-1.5 h-[6px] w-full overflow-hidden rounded-full bg-bg-elevated">
+                            <div
+                              className={`h-full rounded-full ${cls.isLowEnrollment ? 'bg-amber-400' : 'bg-brand-orange'}`}
+                              style={{ width: `${Math.min(100, cls.fillRatePct)}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 tabular-nums text-text-primary">{cls.completedSessions}/{cls.actualSessions}</td>
+                        <td className="whitespace-nowrap px-3 py-3 tabular-nums text-text-secondary">{cls.standardSessions}</td>
+                        <td className={`whitespace-nowrap px-3 py-3 tabular-nums ${cls.unrecordedSessions > 0 ? 'text-amber-400' : 'text-text-muted'}`}>{cls.unrecordedSessions}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-text-secondary">
+                          {cls.avgClassRating ? `${cls.avgClassRating.toFixed(1)}★` : '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums text-text-secondary">
+                          {cls.avgCoachRating ? `${cls.avgCoachRating.toFixed(1)}★` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
-              </div>
             </section>
           </motion.div>
         )}
@@ -730,12 +772,12 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             transition={{ duration: 0.25 }}
             className="flex flex-col gap-[20px]"
           >
-            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
+            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
               <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Doanh thu gộp
                 </span>
-                <p className="font-display text-[26px] font-bold leading-tight tabular-nums text-text-primary">
+                <p className="text-kpi font-bold tabular-nums text-text-primary">
                   <AnimatedVnd value={revenueReport.grossRevenueVnd} />
                 </p>
               </div>
@@ -743,7 +785,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Đã hoàn tiền
                 </span>
-                <p className="font-display text-[26px] font-bold leading-tight tabular-nums text-rose-400">
+                <p className="text-kpi font-bold tabular-nums text-rose-400">
                   <AnimatedVnd value={revenueReport.totalRefundedVnd} />
                 </p>
               </div>
@@ -751,7 +793,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Doanh thu thuần
                 </span>
-                <p className="font-display text-[26px] font-bold leading-tight tabular-nums text-emerald-400">
+                <p className="text-kpi font-bold tabular-nums text-emerald-400">
                   <AnimatedVnd value={revenueReport.netRevenueVnd} />
                 </p>
               </div>
@@ -782,147 +824,113 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 />
               </div>
               <div className="min-w-0 xl:col-span-4">
-                <RevenueMixDonut revenue={revenueReport} />
+                <RevenueComparison revenue={revenueReport} />
               </div>
             </div>
 
             {/* Revenue breakdown by Membership Plan (with renewals) & by Sport */}
             <div className="grid grid-cols-1 gap-[20px] xl:grid-cols-2">
-              <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-                <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+                <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                   Doanh thu theo từng Gói thành viên
                 </h3>
-                <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                  <PaginatedRows rows={revenueReport.byMembershipPlan}>
-                    {(pageRows) => (
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left font-sans text-[13px]">
-                          <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                            <tr>
-                              <th className="whitespace-nowrap px-4 py-3 font-medium">Gói thành viên</th>
-                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Số đơn</th>
-                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Gia hạn nối tiếp</th>
-                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Doanh thu</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/[0.05]">
-                            {revenueReport.byMembershipPlan.length === 0 ? (
-                              <tr>
-                                <td colSpan={4} className="px-4 py-6 text-center text-text-muted">
-                                  Chưa có đơn gói thành viên trong kỳ này.
-                                </td>
-                              </tr>
-                            ) : (
-                              pageRows.map((row) => (
-                                <tr key={row.planName} className="transition-colors hover:bg-white/[0.03]">
-                                  <td className="px-4 py-3 font-medium text-text-primary">{row.planName}</td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
-                                    {row.orderCount}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-emerald-400">
-                                    {row.renewalCount}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
-                                    {formatVnd(row.amountVnd)}
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
+                  <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={revenueReport.byMembershipPlan}
+                  {...PLAN_VIEW}>
+                    {(pageRows, pagination) => (
+                      <ManagementTable footer={pagination} label="Doanh thu theo gói" headers={['Gói thành viên', { label: 'Số đơn', align: 'right' }, { label: 'Gia hạn nối tiếp', align: 'right' }, { label: 'Doanh thu', align: 'right' }]}>
+                      {revenueReport.byMembershipPlan.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-6 text-center text-text-muted">
+                            Chưa có đơn gói thành viên trong kỳ này.
+                          </td>
+                        </tr>
+                      ) : (
+                        pageRows.map((row) => (
+                          <tr key={row.planName} className={managementRow}>
+                            <td className="px-4 py-3 font-medium text-text-primary">{row.planName}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
+                              {row.orderCount}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-emerald-400">
+                              {row.renewalCount}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                              {formatVnd(row.amountVnd)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+
+                      </ManagementTable>
                     )}
                   </PaginatedRows>
-                </div>
               </section>
 
-              <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-                <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+              <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+                <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                   Doanh thu lớp học theo Bộ môn
                 </h3>
-                <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                  <PaginatedRows rows={revenueReport.bySport}>
-                    {(pageRows) => (
-                      <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-left font-sans text-[13px]">
-                          <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                            <tr>
-                              <th className="whitespace-nowrap px-4 py-3 font-medium">Bộ môn</th>
-                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Lượt đăng ký</th>
-                              <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Doanh thu</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/[0.05]">
-                            {revenueReport.bySport.length === 0 ? (
-                              <tr>
-                                <td colSpan={3} className="px-4 py-6 text-center text-text-muted">
-                                  Chưa có đơn học phí lớp trong kỳ này.
-                                </td>
-                              </tr>
-                            ) : (
-                              pageRows.map((row) => (
-                                <tr key={row.sportName} className="transition-colors hover:bg-white/[0.03]">
-                                  <td className="px-4 py-3 font-medium text-text-primary">{row.sportName}</td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
-                                    {row.orderCount}
-                                  </td>
-                                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
-                                    {formatVnd(row.amountVnd)}
-                                  </td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
+                  <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={revenueReport.bySport}
+                  {...SPORT_VIEW}>
+                    {(pageRows, pagination) => (
+                      <ManagementTable footer={pagination} label="Doanh thu theo môn" headers={['Bộ môn', { label: 'Lượt đăng ký', align: 'right' }, { label: 'Doanh thu', align: 'right' }]}>
+                      {revenueReport.bySport.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="px-4 py-6 text-center text-text-muted">
+                            Chưa có đơn học phí lớp trong kỳ này.
+                          </td>
+                        </tr>
+                      ) : (
+                        pageRows.map((row) => (
+                          <tr key={row.sportName} className={managementRow}>
+                            <td className="px-4 py-3 font-medium text-text-primary">{row.sportName}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-text-secondary">
+                              {row.orderCount}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                              {formatVnd(row.amountVnd)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+
+                      </ManagementTable>
                     )}
                   </PaginatedRows>
-                </div>
               </section>
             </div>
 
             {/* Cash by Collector Table */}
-            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-              <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+            <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+              <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                 Đối soát tiền mặt theo người thu
               </h3>
-              <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                <PaginatedRows rows={revenueReport.cashByCollector}>
-                  {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Ngày</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Nhân viên thu</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Tổng tiền mặt</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {revenueReport.cashByCollector.length === 0 && (
-                            <tr>
-                              <td colSpan={3} className="px-4 py-6 text-center text-text-muted">
-                                Không có thu tiền mặt phù hợp với bộ lọc.
-                              </td>
-                            </tr>
-                          )}
-                          {pageRows.map((row) => (
-                            <tr key={`${row.date}-${row.collectorId}`} className="transition-colors hover:bg-white/[0.03]">
-                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(row.date)}</td>
-                              <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
-                                {row.collectorName}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
-                                {formatVnd(row.cashAmountVnd)}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={revenueReport.cashByCollector}
+                  {...COLLECTOR_VIEW}>
+                  {(pageRows, pagination) => (
+                    <ManagementTable footer={pagination} label="Thu tiền mặt theo nhân viên" headers={['Ngày', 'Nhân viên thu', { label: 'Tổng tiền mặt', align: 'right' }]}>
+                    {revenueReport.cashByCollector.length === 0 && (
+                      <tr>
+                        <td colSpan={3} className="px-4 py-6 text-center text-text-muted">
+                          Không có thu tiền mặt phù hợp với bộ lọc.
+                        </td>
+                      </tr>
+                    )}
+                    {pageRows.map((row) => (
+                      <tr key={`${row.date}-${row.collectorId}`} className={managementRow}>
+                        <td className="whitespace-nowrap px-4 py-3 tabular-nums text-text-secondary">{formatDateVn(row.date)}</td>
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-text-primary">
+                          {row.collectorName}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                          {formatVnd(row.cashAmountVnd)}
+                        </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
-              </div>
             </section>
           </motion.div>
         )}
@@ -936,12 +944,12 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
             transition={{ duration: 0.25 }}
             className="flex flex-col gap-[20px]"
           >
-            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
+            <section className="grid grid-cols-1 divide-y divide-white/[0.07] rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md md:grid-cols-2 md:divide-y-0 xl:grid-cols-4 xl:divide-x">
               <div className="flex min-w-0 flex-col justify-between gap-2 px-[22px] py-[18px]">
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Tỷ lệ có mặt chung
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-emerald-400">
+                <p className="text-kpi font-bold tabular-nums text-emerald-400">
                   <AnimatedNumber value={attendanceReport.overallAttendanceRatePct} decimals={1} suffix="%" />
                 </p>
               </div>
@@ -949,7 +957,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Có mặt
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+                <p className="text-kpi font-bold tabular-nums text-text-primary">
                   <AnimatedNumber value={attendanceReport.totalPresent} />
                 </p>
               </div>
@@ -957,7 +965,7 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Đi trễ
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-amber-400">
+                <p className="text-kpi font-bold tabular-nums text-amber-400">
                   <AnimatedNumber value={attendanceReport.totalLate} />
                 </p>
               </div>
@@ -965,16 +973,16 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
                 <span className="font-sans text-[12px] font-medium text-text-muted">
                   Vắng mặt
                 </span>
-                <p className="font-display text-[30px] font-bold leading-none tabular-nums text-rose-400">
+                <p className="text-kpi font-bold tabular-nums text-rose-400">
                   <AnimatedNumber value={attendanceReport.totalAbsent} />
                 </p>
               </div>
             </section>
 
             {/* Attendance Recharts BarChart */}
-            <section className="flex min-w-0 flex-col rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[22px] backdrop-blur-md">
+            <section className="flex min-w-0 flex-col rounded-[8px] border border-border-default bg-bg-card p-[22px] backdrop-blur-md">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-[14px]">
-                <h3 className="font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+                <h3 className="text-section-heading font-semibold text-text-primary">
                   Phân bổ điểm danh theo lớp
                 </h3>
                 <div className="flex flex-wrap items-center gap-4 font-sans text-[12px] text-text-secondary">
@@ -1089,65 +1097,50 @@ export function ReportsWorkspace({ initialTab = 'members', initialRange, onNavig
               )}
             </section>
 
-            <section className="rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-[20px] backdrop-blur-md">
-              <h3 className="mb-[14px] font-display text-[17px] font-bold tracking-[-0.01em] text-text-primary">
+            <section className="rounded-[8px] border border-border-default bg-bg-card p-[20px] backdrop-blur-md">
+              <h3 className="mb-[14px] text-section-heading font-semibold text-text-primary">
                 Chi tiết điểm danh theo từng lớp
               </h3>
-              <div className="overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0a0a0d]">
-                <PaginatedRows rows={attendanceReport.byClass}>
-                  {(pageRows) => (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse text-left font-sans text-[13px]">
-                        <thead className="border-b border-white/[0.08] bg-[#141414] text-[12px] font-medium text-[#8a8a8a]">
-                          <tr>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Lớp học</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Môn học</th>
-                            <th className="whitespace-nowrap px-4 py-3 font-medium">Huấn luyện viên</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Có mặt</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Đi trễ</th>
-                            <th className="report-number whitespace-nowrap px-4 py-3 font-medium">Vắng</th>
-                            <th className="whitespace-nowrap px-4 py-3 text-right font-medium">Tỷ lệ có mặt</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/[0.05]">
-                          {attendanceReport.byClass.length === 0 && (
-                            <tr>
-                              <td colSpan={7} className="px-4 py-6 text-center text-text-muted">
-                                Không có dữ liệu điểm danh phù hợp với bộ lọc.
-                              </td>
-                            </tr>
-                          )}
-                          {pageRows.map((row) => (
-                            <tr key={row.classId} data-testid="report-attendance-row" className="transition-colors hover:bg-white/[0.03]">
-                              <td className="min-w-[180px] px-4 py-3 font-medium text-text-primary">
-                                {row.className}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
-                                {row.sportName ?? '—'}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
-                                {row.coachName ?? '—'}
-                              </td>
-                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-emerald-400">
-                                {row.presentCount}
-                              </td>
-                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-amber-400">
-                                {row.lateCount}
-                              </td>
-                              <td className="report-number whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-rose-400">
-                                {row.absentCount}
-                              </td>
-                              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
-                                {row.attendanceRatePct.toFixed(1)}%
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                <PaginatedRows fixedPageSize={reportPageSize} resetKey={currentKey} rows={attendanceReport.byClass}
+                  {...ATTENDANCE_VIEW}>
+                  {(pageRows, pagination) => (
+                    <ManagementTable footer={pagination} label="Chi tiết điểm danh theo lớp" headers={['Lớp học', 'Môn học', 'Huấn luyện viên', 'Có mặt', 'Đi trễ', 'Vắng', { label: 'Tỷ lệ có mặt', align: 'right' }]}>
+                    {attendanceReport.byClass.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-6 text-center text-text-muted">
+                          Không có dữ liệu điểm danh phù hợp với bộ lọc.
+                        </td>
+                      </tr>
+                    )}
+                    {pageRows.map((row) => (
+                      <tr key={row.classId} data-testid="report-attendance-row" className={managementRow}>
+                        <td className="min-w-[180px] px-4 py-3 font-medium text-text-primary">
+                          {row.className}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
+                          {row.sportName ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-text-secondary">
+                          {row.coachName ?? '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-emerald-400">
+                          {row.presentCount}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-amber-400">
+                          {row.lateCount}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-rose-400">
+                          {row.absentCount}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-text-primary">
+                          {row.attendanceRatePct.toFixed(1)}%
+                        </td>
+                      </tr>
+                    ))}
+
+                    </ManagementTable>
                   )}
                 </PaginatedRows>
-              </div>
             </section>
           </motion.div>
         )}

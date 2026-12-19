@@ -1,3 +1,4 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { useEffect, useMemo, useState } from 'react'
 import { Star } from 'lucide-react'
 import heroCoachesPhoto from '@/assets/images/hero-coaches.jpg'
@@ -103,7 +104,6 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
     return [...coaches].sort((a, b) => getCoachDisplayOrder(a) - getCoachDisplayOrder(b))
   }, [coaches])
 
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
   return (
     <PublicLayout activeNav="coaches" onNavigate={onNavigate}>
@@ -214,10 +214,10 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
                         <div className="flex flex-col gap-[10px]">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
-                              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] bg-brand-orange font-display text-[15px] font-bold tabular-nums text-text-inverse">
+                              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] bg-brand-orange font-sans text-[15px] font-bold tabular-nums text-text-inverse">
                                 {coachNum}
                               </span>
-                              <h2 className="font-display text-[26px] font-bold italic uppercase leading-[1.15] text-text-primary sm:text-[30px]">
+                              <h2 className="font-sans text-[26px] font-bold italic uppercase leading-[1.15] text-text-primary sm:text-[30px]">
                                 {coach.fullName}
                               </h2>
                             </div>
@@ -277,29 +277,7 @@ export function CoachesPage({ onNavigate }: CoachesPageProps) {
             })
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-end gap-[10px] pt-[8px]">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                Trang trước
-              </Button>
-              <span className="font-sans text-[13px] text-text-secondary">
-                Trang {page} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Trang sau
-              </Button>
-            </div>
-          )}
+          <ManagementPagination page={page} pageSize={pageSize} totalCount={totalCount} onPage={setPage} />
         </div>
       </section>
     </PublicLayout>

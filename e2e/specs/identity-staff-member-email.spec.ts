@@ -73,7 +73,9 @@ test.describe('SCMS-21 & SCMS-20: Staff, Member Management & Change Email', () =
   test('Manager views & updates member profile and locks/unlocks member with reason', async ({ page }) => {
     await loginViaUi(page, SEEDED_ACCOUNTS.manager)
     await page.goto('/manager/members')
-    await expect(page.getByRole('searchbox', { name: 'Tìm thành viên' })).toBeVisible()
+    const search = page.getByRole('searchbox', { name: 'Tìm thành viên' })
+    await search.fill(SEEDED_ACCOUNTS.member.email)
+    await search.press('Enter')
 
     const searchField = page.getByLabel('Tìm thành viên', { exact: true })
     await searchField.fill(SEEDED_ACCOUNTS.member.email)

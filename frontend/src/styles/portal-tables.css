@@ -27,11 +27,16 @@
   }
 
   main:is([data-portal="member"], [data-portal="reception"]) {
-    --font-display: var(--font-sans);
-    --font-mono: var(--font-sans);
+    /* Same type scale as the Manager and Coach tables: 14px body, 12px header and pagination. */
+    & table {
+      font: 400 14px/21px var(--font-sans);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
+      text-transform: none;
+    }
 
-    & :is(table, .table-pagination) {
-      font: 400 13px/20px var(--font-sans);
+    & .table-pagination {
+      font: 400 12px/16px var(--font-sans);
       font-variant-numeric: tabular-nums;
       letter-spacing: normal;
       text-transform: none;
@@ -69,12 +74,6 @@
       min-height: 36px;
     }
 
-    & .table-pagination button {
-      min-height: 36px;
-      padding: 6px 8px;
-      border-radius: 7px;
-    }
-
     @media (width < 640px) {
       & .table-pagination {
         justify-content: center;
@@ -95,7 +94,7 @@
     & table {
       width: 100%;
       border-collapse: collapse;
-      background: var(--color-bg-surface);
+      background: var(--color-bg-table);
       text-align: left;
       color: var(--color-text-primary);
     }
@@ -105,9 +104,16 @@
       vertical-align: middle;
     }
 
-    & table thead th {
-      background: var(--color-bg-elevated);
+    /* :not() lifts the specificity above the blanket `font: inherit` rule. */
+    & table.member-receipts :is(th, td) {
+      padding-inline: 12px;
+    }
+
+    & table thead th:not(.sr-only) {
+      background: var(--color-bg-table-head);
       color: var(--color-text-secondary);
+      font-size: 12px;
+      font-weight: 600;
       white-space: nowrap;
     }
 
@@ -128,8 +134,7 @@
       background-color: var(--color-bg-surface);
     }
 
-    & table :is(.text-brand-orange, .text-emerald-400, .text-rose-400, .text-rose-300, .text-amber-400):not(button),
-    & table [data-status-dot] {
+    & table :is(.text-brand-orange, .text-emerald-400, .text-rose-400, .text-rose-300, .text-amber-400):not(button, [data-status-dot]) {
       color: var(--color-text-primary);
     }
 
@@ -172,12 +177,12 @@
         position: sticky;
         left: 0;
         z-index: 1;
-        background-color: var(--color-bg-surface);
+        background-color: var(--color-bg-table);
         box-shadow: 1px 0 var(--color-border-divider);
       }
 
       & table.pin-code thead tr > th:first-child:not([colspan]) {
-        background-color: var(--color-bg-elevated);
+        background-color: var(--color-bg-table-head);
       }
 
       & table :is(th, td) {

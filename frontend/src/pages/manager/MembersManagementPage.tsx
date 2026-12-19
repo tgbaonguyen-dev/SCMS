@@ -1,9 +1,14 @@
 import { usePortalPermissionCheck } from '@/app/router/portalPermissionsContext'
+import { ToolbarField } from '@/components/management/ToolbarControls'
+import { StatusFilter } from '@/components/management/StatusFilter'
+import { numberSort, textSort } from '@/features/catalog/sorting'
 import { formatDateVn } from '@/utils/date'
 import { getEnumMeta, MEMBERSHIP_STATUS_META } from '@/utils/enumLabels'
 import type { PagedResult } from '@/types/api.types'
 import { accountStatuses, managementCell, managementControl, managementRow } from '@/components/management/managementPresentation'
-import { useCallback, useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { ListToolbar } from '@/components/management/ListToolbar'
+import { useCatalogList } from '@/features/catalog/hooks/useCatalogList'
 import { Eye, Lock, Unlock } from 'lucide-react'
 import { AccountActionDialog, type AccountAction } from '@/components/management/AccountActionDialog'
 import { AccountStatus } from '@/components/management/AccountStatus'
@@ -43,8 +48,9 @@ const membershipFilters = [
   { value: 'NONE', label: 'Chưa có gói' },
 ]
 
-const initialFilters: MemberFilters = { search: '', membershipStatus: '', status: '', page: 1 }
-const columns = ['Họ và tên', 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Lớp đang học', 'Trạng thái', 'Thao tác']
+const initialFilters: Omit<MemberFilters, 'search' | 'page'> = { membershipStatus: '', status: '' }
+// The member code is searchable and shows in the profile, so it gives way first on narrower screens.
+const columns = ['Họ và tên', { label: 'Mã HV', className: 'hidden 2xl:table-cell' }, 'Email', 'Gói thành viên', 'Ngày hết hạn', 'Trạng thái', 'Thao tác']
 
 async function loadDirectory(filters: MemberFilters, signal: AbortSignal) {
   const data = await listManagedMembers(filters, signal)
@@ -63,42 +69,54 @@ interface MembersManagementPageProps {
   loadProfile?: (id: number, signal: AbortSignal) => Promise<ManagedMemberProfile | null>
 }
 
+
+/** The directory shows the expiry as dd/MM/yyyy; turn it back into a sortable timestamp. */
+function expiryTime(member: MemberDirectoryEntry) {
+  const match = member.membershipExpiry?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  return match ? Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1])) : null
+}
+
+const MEMBER_LOCAL = {
+  searchText: (member: MemberDirectoryEntry) => `${member.fullName} ${member.email} ${member.phone ?? ''} ${member.memberCode}`,
+  sorts: [
+    textSort<MemberDirectoryEntry>('name-asc', 'Tên A → Z', (member) => member.fullName),
+    textSort<MemberDirectoryEntry>('name-desc', 'Tên Z → A', (member) => member.fullName, 'desc'),
+    textSort<MemberDirectoryEntry>('code-asc', 'Mã HV tăng dần', (member) => member.memberCode),
+    textSort<MemberDirectoryEntry>('code-desc', 'Mã HV giảm dần', (member) => member.memberCode, 'desc'),
+    textSort<MemberDirectoryEntry>('email-asc', 'Email A → Z', (member) => member.email),
+    textSort<MemberDirectoryEntry>('email-desc', 'Email Z → A', (member) => member.email, 'desc'),
+    textSort<MemberDirectoryEntry>('membership-asc', 'Gói thành viên A → Z', (member) => member.membership ?? ''),
+    textSort<MemberDirectoryEntry>('membership-desc', 'Gói thành viên Z → A', (member) => member.membership ?? '', 'desc'),
+    { key: 'expiry-soonest', label: 'Hết hạn sớm nhất', compare: numberSort<MemberDirectoryEntry>('', '', expiryTime).compare },
+    { key: 'expiry-latest', label: 'Hết hạn muộn nhất', compare: numberSort<MemberDirectoryEntry>('', '', expiryTime, 'desc').compare },
+  ],
+  columnSorts: {
+    'Họ và tên': { asc: 'name-asc', desc: 'name-desc' },
+    'Mã HV': { asc: 'code-asc', desc: 'code-desc' },
+    Email: { asc: 'email-asc', desc: 'email-desc' },
+    'Gói thành viên': { asc: 'membership-asc', desc: 'membership-desc' },
+    'Ngày hết hạn': { asc: 'expiry-soonest', desc: 'expiry-latest' },
+  },
+}
+
 export function MembersManagementPage({
   loadMembers = loadDirectory,
   loadProfile = loadManagedMemberProfile,
   onRegister,
 }: MembersManagementPageProps) {
   const { hasPermission } = usePortalPermissionCheck()
-  const [filters, setFilters] = useState(initialFilters)
-  const [search, setSearch] = useState('')
+  const directory = useCatalogList(loadMembers, initialFilters, MEMBER_LOCAL)
+  const { query: filters, data, setFilter, clear: clearFilters } = directory
   const [selected, setSelected] = useState<MemberDirectoryEntry>()
   const [accountAction, setAccountAction] = useState<{ member: MemberDirectoryEntry; action: AccountAction }>()
   const [registerOpen, setRegisterOpen] = useState(false)
   const [registerBusy, setRegisterBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
 
-  const load = useCallback((signal: AbortSignal) => loadMembers(filters, signal), [loadMembers, filters])
-  const directory = useManagementQuery(load)
   const classes = useManagementQuery(listMemberClassOptions, { auxiliary: true })
-  const searchChanged = search.trim() !== filters.search
-  const data = !searchChanged && directory.resource.status === 'ready' ? directory.resource.data : undefined
+  const searchChanged = directory.searchText.trim() !== filters.search
   const options = classes.resource.status === 'ready' ? classes.resource.data : undefined
-
   const canLockMember = hasPermission('member.lock')
-
-  function setFilter(filter: Partial<MemberFilters>) {
-    setFilters((previous) => ({ ...previous, ...filter, page: 1 }))
-  }
-
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setFilter({ search: search.trim() })
-  }
-
-  function clearFilters() {
-    setSearch('')
-    setFilters(initialFilters)
-  }
 
   async function handleAccountActionConfirm(reason: string) {
     if (!accountAction) return
@@ -111,7 +129,7 @@ export function MembersManagementPage({
       setFeedback(`Đã mở khóa tài khoản ${member.fullName}.`)
     }
     setAccountAction(undefined)
-    directory.retry()
+    directory.reload()
   }
 
   return (
@@ -129,25 +147,16 @@ export function MembersManagementPage({
       {feedback && (
         <InlineBanner variant="success" title="Thành công" description={feedback} />
       )}
-      <section className="flex flex-col gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-4 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-2">
-          <form onSubmit={submitSearch} className="flex min-w-0 grow basis-[340px] items-stretch gap-2">
-            <input
-              type="search"
-              aria-label="Tìm thành viên"
-              placeholder="Tìm theo họ tên, email, SĐT hoặc mã thành viên…"
-              className={`${managementControl} w-full`}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <Button type="submit" variant="secondary">Tìm</Button>
-          </form>
-          <ManagementFilters label="Trạng thái gói thành viên" options={membershipFilters} value={filters.membershipStatus} onChange={(membershipStatus) => setFilter({ membershipStatus })} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
-          <Select aria-label="Trạng thái tài khoản" className={managementControl} value={filters.status} onChange={(event) => setFilter({ status: event.target.value })}>
-            {accountStatuses.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-          </Select>
+      <ListToolbar label="Tìm thành viên" placeholder="Tìm theo họ tên, email, SĐT hoặc mã thành viên…"
+        searchText={directory.searchText} onSearchText={directory.setSearchText} onSubmit={directory.submitSearch} onClear={clearFilters}
+        sort={directory.toolbarSort} isFiltered={directory.isFiltered} resultCount={data?.totalCount} instant>
+        <ToolbarField label="Gói thành viên">
+          <ManagementFilters label="Trạng thái gói thành viên" options={membershipFilters} value={filters.membershipStatus}
+          onChange={(membershipStatus) => setFilter({ membershipStatus })} />
+        </ToolbarField>
+        <StatusFilter label="Trạng thái tài khoản" title="Tài khoản" value={filters.status} onChange={(status) => setFilter({ status })}
+          options={accountStatuses} />
+        <ToolbarField label="Lớp đang học">
           <Select
             aria-label="Lớp đang học"
             className={`${managementControl} max-w-full`}
@@ -161,28 +170,24 @@ export function MembersManagementPage({
             </option>
             {options?.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
           </Select>
-          <Button variant="ghost" onClick={clearFilters}>Xóa bộ lọc</Button>
-        </div>
-        {classes.resource.status === 'error' && (
+        </ToolbarField>
+      </ListToolbar>
+      {classes.resource.status === 'error' && (
           <InlineBanner variant="error" title="Không tải được danh sách lớp" description={classes.resource.message} actionLabel="Thử lại" onAction={classes.retry} />
         )}
-      </section>
       <ManagementTable
-        label="Danh sách thành viên"
-        headers={columns}
+        label="Danh sách thành viên" stickyActions
+        headers={columns} columnSorts={directory.columnSorts} sort={directory.tableSort}
         busy={directory.resource.status === 'loading'}
-        footer={<ManagementPagination page={filters.page} totalCount={data?.totalCount} onPage={(page) => setFilters((previous) => ({ ...previous, page }))} />}
+        footer={<ManagementPagination page={filters.page} pageSize={filters.pageSize} totalCount={data?.totalCount} onPage={directory.setPage} onPageSize={directory.setPageSize} />}
       >
         {data?.items.length ? data.items.map((member) => (
           <tr key={member.id} data-testid={`member-${member.id}`} className={managementRow}>
-            <td className={`${managementCell} whitespace-nowrap`}>
-              <span className="block font-semibold text-text-primary">{member.fullName}</span>
-              <span className="block text-xs tabular-nums text-text-muted">{member.memberCode}{member.phone && ` · ${member.phone}`}</span>
-            </td>
+            <td className={`${managementCell} whitespace-nowrap font-semibold text-text-primary`}>{member.fullName}</td>
+            <td className={`${managementCell} hidden whitespace-nowrap tabular-nums 2xl:table-cell`}>{member.memberCode}</td>
             <td className={`${managementCell} whitespace-nowrap`}>{member.email}</td>
-            <td className={`${managementCell} whitespace-nowrap`}>{member.membership || '—'}</td>
+            <td className={`${managementCell} min-w-32`}>{member.membership || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.membershipExpiry ?? '—'}</td>
-            <td className={`${managementCell} whitespace-nowrap tabular-nums`}>{member.classNames || '—'}</td>
             <td className={`${managementCell} whitespace-nowrap`}><AccountStatus status={member.status} /></td>
             <td className={`${managementCell} whitespace-nowrap text-right`}>
               <TableActionGroup>
@@ -221,8 +226,8 @@ export function MembersManagementPage({
             resource={directory.resource}
             unavailable="Danh sách thành viên chưa khả dụng."
             empty={searchChanged ? 'Nhấn Tìm để xem kết quả mới.' : 'Không có thành viên phù hợp với bộ lọc.'}
-
-            onRetry={directory.retry}
+            onClear={clearFilters}
+            onRetry={directory.reload}
           />
         )}
       </ManagementTable>
@@ -231,7 +236,7 @@ export function MembersManagementPage({
           key={selected.id}
           member={selected}
           loadProfile={loadProfile}
-          onSaved={() => directory.retry()}
+          onSaved={() => directory.reload()}
           onClose={() => setSelected(undefined)}
         />
       )}
@@ -260,7 +265,7 @@ export function MembersManagementPage({
               setFeedback(
                 `Đã tạo tài khoản hội viên ${member.fullName} (${member.memberCode}). Hướng dẫn kích hoạt đã được gửi qua email.`,
               )
-              directory.retry()
+              directory.reload()
             }}
           />
         </ManagementDialog>

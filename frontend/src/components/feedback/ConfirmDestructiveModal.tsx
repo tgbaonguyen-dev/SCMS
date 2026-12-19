@@ -55,7 +55,7 @@ export function ConfirmDestructiveModal({
                 )}
                 <span>{eyebrow}</span>
               </p>
-              <Dialog.Title className="font-display text-[22px] font-bold uppercase leading-[1.25] text-text-primary">
+              <Dialog.Title className="text-section-heading font-semibold text-text-primary">
                 {title}
               </Dialog.Title>
             </div>
@@ -76,22 +76,11 @@ export function ConfirmDestructiveModal({
               <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
                 {cancelLabel}
               </Button>
-              {tone === 'primary' ? (
-                <Button type="button" variant="primary" disabled={busy} onClick={onConfirm}>
-                  {confirmLabel}
-                </Button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="confirm-destructive"
-                  onClick={onConfirm}
-                  disabled={busy}
-                  aria-busy={busy}
-                  className="inline-flex h-[44px] cursor-pointer items-center justify-center rounded-[3px] bg-status-danger px-[20px] font-sans text-[12px] font-semibold tracking-[0.36px] text-white uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {confirmLabel}
-                </button>
-              )}
+              <Button type="button" variant={tone === 'primary' ? 'primary' : 'danger'}
+                data-testid={tone === 'danger' ? 'confirm-destructive' : undefined} disabled={busy}
+                aria-busy={busy} onClick={onConfirm}>
+                {confirmLabel}
+              </Button>
             </div>
           </div>
         </Dialog.Popup>

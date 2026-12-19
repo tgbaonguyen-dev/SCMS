@@ -35,6 +35,13 @@ public class SupportTicketsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("changes")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<Guid>> GetChanges([FromQuery] Guid? since, CancellationToken ct)
+    {
+        return Ok(await _ticketService.WaitForChangesAsync(since, ct));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<SupportTicketDetailDto>> GetById(int id, CancellationToken ct)
     {

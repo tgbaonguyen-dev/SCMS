@@ -11,12 +11,12 @@ interface VietQrFrameProps {
 export function VietQrFrame({ children, accountName, accountNumber, bankName, copyAction }: VietQrFrameProps) {
   return (
     <figure aria-label="VietQR" className="w-[280px] max-w-full min-w-0 shrink-0 rounded-sm border border-slate-300 bg-white px-4 py-5 text-center text-[#173d78]">
-      <div className="font-display text-2xl leading-none font-bold">
+      <div className="font-sans text-2xl leading-none font-bold">
         <span className="text-[#cf2435]">Viet</span>QR
       </div>
       <div className="mx-auto my-3 flex w-fit max-w-full justify-center border border-[#335c98] [&>img]:max-w-full [&>svg]:h-auto [&>svg]:max-w-full">{children}</div>
       <figcaption>
-        <div className="mb-3 flex items-center justify-center gap-3 font-display text-base font-bold">
+        <div className="mb-3 flex items-center justify-center gap-3 font-sans text-base font-bold">
           <span className="italic">napas<span className="text-[#16756d]">247</span></span>
           {bankName && <span className="min-w-0 break-words border-l border-slate-300 pl-3">{bankName}</span>}
         </div>

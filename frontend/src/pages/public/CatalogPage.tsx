@@ -1,3 +1,4 @@
+import { ManagementPagination } from '@/components/management/ManagementTable'
 import { useListState } from '@/hooks/useListState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Calendar, Clock, MapPin, UserRound } from 'lucide-react'
@@ -485,7 +486,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
             <CardGridSkeleton count={6} columns={3} label="Đang tải danh sách lớp học..." />
           ) : filteredClasses.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-[4px] border border-[rgba(255,255,255,0.1)] bg-[rgba(24,20,18,0.78)] p-[40px] text-center">
-              <p className="font-display text-[18px] font-bold text-text-primary uppercase">
+              <p className="font-sans text-[18px] font-bold text-text-primary uppercase">
                 Không tìm thấy lớp học phù hợp
               </p>
               <p className="font-sans text-[14px] text-text-secondary">
@@ -552,7 +553,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
 
                             {/* Tier 2: Class Name */}
                             <div className="flex flex-wrap items-center gap-2">
-                              <h2 className="font-display text-[22px] font-bold leading-[1.25] text-text-primary">
+                              <h2 className="font-sans text-[22px] font-bold leading-[1.25] text-text-primary">
                                 {cls.name}
                               </h2>
                               {cls.priceVnd === 0 ? (
@@ -619,7 +620,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                                   Học phí{cls.totalSessions > 0 ? ` · ${cls.totalSessions} buổi` : ''}
                                 </span>
                                 <p
-                                  className={`whitespace-nowrap font-display text-[21px] font-bold leading-tight tabular-nums ${
+                                  className={`whitespace-nowrap font-sans text-[21px] font-bold leading-tight tabular-nums ${
                                     cap.isFull
                                       ? 'text-text-muted'
                                       : cls.priceVnd === 0
@@ -654,29 +655,7 @@ export function CatalogPage({ initialSport = 'Tất cả', onNavigate, onLoggedO
                 })}
               </div>
 
-              {totalPages > 1 && (
-                <div className="flex items-center justify-end gap-[10px] pt-[8px]">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Trang trước
-                  </Button>
-                  <span className="font-sans text-[13px] text-text-secondary">
-                    Trang {page} / {totalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  >
-                    Trang sau
-                  </Button>
-                </div>
-              )}
+              <ManagementPagination page={page} pageSize={pageSize} totalCount={totalClassesCount} onPage={setPage} />
             </>
           )}
         </>

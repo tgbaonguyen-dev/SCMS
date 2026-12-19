@@ -211,7 +211,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
       {/* Header Row */}
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
+          <h1 className="font-sans text-[26px] font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[30px]">
             Xin chào, {staffName}
           </h1>
           {canRegister && (
@@ -257,7 +257,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             {isLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : (
-              <p className="font-display text-[30px] font-bold leading-none tabular-nums text-text-primary">
+              <p className="font-sans text-[30px] font-bold leading-none tabular-nums text-text-primary">
                 {telemetry.pendingTicketsCount !== null ? (
                   <AnimatedNumber value={telemetry.pendingTicketsCount} />
                 ) : (
@@ -291,7 +291,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
               <Skeleton className="h-8 w-20" />
             ) : (
               <p
-                className={`font-display text-[30px] font-bold leading-none tabular-nums ${
+                className={`font-sans text-[30px] font-bold leading-none tabular-nums ${
                   telemetry.needsActionCount && telemetry.needsActionCount > 0
                     ? 'text-brand-orange'
                     : 'text-text-primary'
@@ -329,7 +329,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
             {isLoading ? (
               <Skeleton className="h-8 w-36" />
             ) : (
-              <p className="font-display text-[30px] font-bold leading-none tabular-nums text-emerald-400">
+              <p className="font-sans text-[30px] font-bold leading-none tabular-nums text-emerald-400">
                 {telemetry.todayCashVnd !== null ? (
                   <AnimatedVnd value={telemetry.todayCashVnd} />
                 ) : (
@@ -359,7 +359,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {canTickets && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Phiếu hỗ trợ mới nhất
               </h2>
               <button
@@ -393,7 +393,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
               </div>
             ) : telemetry.latestTickets.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
-                <p className="font-display text-[16px] font-semibold text-emerald-400">
+                <p className="font-sans text-[16px] font-semibold text-emerald-400">
                   Không có phiếu hỗ trợ chờ xử lý
                 </p>
                 <p className="mt-1 font-sans text-[13px] text-text-muted">
@@ -447,7 +447,7 @@ export function ReceptionHomePage({ staffName, onNavigate }: ReceptionHomePagePr
         {shortcuts.length > 0 && (
           <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
             <div className="border-b border-white/[0.06] px-5 py-4">
-              <h2 className="font-display text-[18px] font-bold tracking-[-0.01em] text-text-primary">
+              <h2 className="font-sans text-[18px] font-bold tracking-[-0.01em] text-text-primary">
                 Tác vụ nhanh tại quầy
               </h2>
             </div>

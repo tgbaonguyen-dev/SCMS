@@ -44,8 +44,13 @@ export function useManagementQuery<T>(
 
   function retry() {
     setResult(undefined)
+    refresh()
+  }
+
+  // Revalidate in place so an open form keeps its draft and focus.
+  function refresh() {
     setAttempt((previous) => previous + 1)
   }
 
-  return { resource, retry }
+  return { resource, retry, refresh }
 }

@@ -1,6 +1,7 @@
 import { PaginatedRows } from '@/components/management/PaginatedRows'
 import { useState } from 'react'
 import { Lock, RotateCcw } from 'lucide-react'
+import { normalizeSearch } from '@/utils/normalizeSearch'
 import { StatusDot } from '@/components/domain/StatusDot'
 import { InlineBanner } from '@/components/feedback/InlineBanner'
 import { ManagementDialog } from '@/components/management/ManagementDialog'
@@ -9,6 +10,7 @@ import {
   ManagementTable,
   ManagementTableState,
 } from '@/components/management/ManagementTable'
+import { ListToolbar } from '@/components/management/ListToolbar'
 import { managementCell, managementRow } from '@/components/management/managementPresentation'
 import { Button } from '@/components/ui/Button'
 import { Switch } from '@/components/ui/Switch'
@@ -46,7 +48,7 @@ function PermissionToggleCell({
     return (
       <span
         title="Quyền lõi hệ thống, không thể tắt"
-        className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-text-muted"
+        className="inline-flex items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-text-muted"
       >
         <Lock className="size-3 text-status-success" aria-hidden="true" />
         <span>Khóa lõi</span>
@@ -106,7 +108,10 @@ export function RbacPermissionsPage({
 
   const groupNames = groups.size ? Array.from(groups.keys()) : fallbackGroups
   const activeGroup = selectedGroup && groups.has(selectedGroup) ? selectedGroup : (groupNames[0] ?? '')
-  const visibleRows = groups.get(activeGroup) ?? []
+  const [permQuery, setPermQuery] = useState('')
+  const groupRows = groups.get(activeGroup) ?? []
+  const permNeedle = normalizeSearch(permQuery)
+  const visibleRows = permNeedle ? groupRows.filter((row) => normalizeSearch(row.name).includes(permNeedle)) : groupRows
 
   function changesBetween(candidate?: PermissionRow[]) {
     return (candidate ?? []).flatMap((row) =>
@@ -207,55 +212,60 @@ export function RbacPermissionsPage({
         />
       )}
 
-      {/* Module segmented tab bar */}
-      <div
-        role="tablist"
-        aria-label="Phân nhóm quyền theo phân hệ"
-        className="flex flex-wrap items-center gap-1 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 p-1.5 backdrop-blur-md"
-      >
-        {groupNames.map((groupName) => {
-          const isActive = groupName === activeGroup
-          const count = groups.get(groupName)?.length ?? 0
-          const dirty = groupChangeCount(groupName)
-          return (
-            <button
-              key={groupName}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setSelectedGroup(groupName)}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-2 rounded-[6px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150',
-                isActive
-                  ? 'bg-brand-orange font-semibold text-[#09090b]'
-                  : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary',
-              )}
-            >
-              <span>{groupName}</span>
-              {count > 0 && (
-                <span
+      <ListToolbar
+        label="Tìm quyền thao tác" placeholder="Tìm quyền (không cần gõ dấu)…" searchText={permQuery} onSearchText={setPermQuery}
+        instant onSubmit={() => undefined} onClear={() => setPermQuery('')}
+        isFiltered={permQuery.trim() !== ''} resultCount={resource.status === 'ready' ? visibleRows.length : undefined}
+        tabs={
+          <div
+            role="tablist"
+            aria-label="Phân nhóm quyền theo phân hệ"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {groupNames.map((groupName) => {
+              const isActive = groupName === activeGroup
+              const count = groups.get(groupName)?.length ?? 0
+              const dirty = groupChangeCount(groupName)
+              return (
+                <button
+                  key={groupName}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedGroup(groupName)}
                   className={cn(
-                    'text-[11px] tabular-nums',
-                    isActive ? 'text-[#09090b]/70' : 'text-text-muted',
+                    'inline-flex cursor-pointer items-center gap-2 rounded-[6px] px-3.5 py-2 text-[13px] font-medium transition-colors duration-150',
+                    isActive
+                      ? 'bg-brand-orange font-semibold text-[#09090b]'
+                      : 'text-text-secondary hover:bg-white/[0.05] hover:text-text-primary',
                   )}
                 >
-                  {count}
-                </span>
-              )}
-              {dirty > 0 && (
-                <span
-                  aria-label={`${dirty} thay đổi chưa lưu`}
-                  className={cn(
-                    'size-1.5 rounded-full',
-                    isActive ? 'bg-[#09090b]' : 'bg-brand-orange',
+                  <span>{groupName}</span>
+                  {count > 0 && (
+                    <span
+                      className={cn(
+                        'text-xs tabular-nums',
+                        isActive ? 'text-[#09090b]/70' : 'text-text-muted',
+                      )}
+                    >
+                      {count}
+                    </span>
                   )}
-                />
-              )}
-            </button>
-          )
-        })}
-      </div>
-
+                  {dirty > 0 && (
+                    <span
+                      aria-label={`${dirty} thay đổi chưa lưu`}
+                      className={cn(
+                        'size-1.5 rounded-full',
+                        isActive ? 'bg-[#09090b]' : 'bg-brand-orange',
+                      )}
+                    />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        }
+      />
       <ManagementTable label={`Ma trận phân quyền · ${activeGroup}`} headers={headers} busy={resource.status === 'loading'}>
         {visibleRows.length ? (
           visibleRows.map((row) => {
@@ -266,7 +276,7 @@ export function RbacPermissionsPage({
                   <div className="flex flex-col gap-0.5">
                     <span>{row.name}</span>
                     {parentName && (
-                      <span className="text-[11px] font-normal text-text-muted">
+                      <span className="text-xs font-normal text-text-muted">
                         Yêu cầu: {parentName}
                       </span>
                     )}
@@ -308,7 +318,7 @@ export function RbacPermissionsPage({
       </ManagementTable>
 
       {/* Action footer */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 px-4 py-3 backdrop-blur-md">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border-default bg-bg-card px-4 py-3 backdrop-blur-md">
         <span className="text-xs text-text-muted">
           {draftChanges.length > 0 ? (
             <>
@@ -352,7 +362,7 @@ export function RbacPermissionsPage({
             {previewChanges.length ? (
               <PaginatedRows rows={previewChanges}>
                 {(pageRows) => (
-                  <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-white/[0.08] bg-[#0e0e12]/90 backdrop-blur-md">
+                  <ul className="divide-y divide-white/[0.06] overflow-hidden rounded-[8px] border border-border-default bg-bg-card backdrop-blur-md">
                     {pageRows.map(({ code, name, role, enabled }) => (
                       <li key={`${role}-${code}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm">
                         <span className="text-text-primary">
