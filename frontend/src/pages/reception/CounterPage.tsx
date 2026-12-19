@@ -268,8 +268,10 @@ export function CounterPage({ onNavigate, onLoggedOut, initialSearch }: CounterP
     }
   }
 
+  const checkInEligible = memberDetail && memberDetail.id === member?.id && memberDetail.checkInEligible
+
   async function handleOneClickCheckIn(force: boolean) {
-    if (!member || !canCheckIn || checkingIn || busy) return
+    if (!member || !canCheckIn || !checkInEligible || checkingIn || busy) return
     setCheckingIn(true)
     setError('')
     setNotice('')
@@ -280,6 +282,9 @@ export function CounterPage({ onNavigate, onLoggedOut, initialSearch }: CounterP
       setLastCheckIn(result)
       setDetailTick(value => value + 1)
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'CHECK_IN_NOT_ELIGIBLE') {
+        setDetailTick(value => value + 1)
+      }
       if (err instanceof ApiError && err.status === 409 && err.code === 'RECENT_CHECK_IN') {
         setRecentVisit({ memberId: member.id, message: err.message })
         return
@@ -378,7 +383,8 @@ export function CounterPage({ onNavigate, onLoggedOut, initialSearch }: CounterP
                     type="button"
                     variant="primary"
                     className="whitespace-nowrap"
-                    disabled={busy || checkingIn}
+                    disabled={busy || checkingIn || !checkInEligible}
+                    aria-describedby={checkInEligible === false ? 'check-in-requirement' : undefined}
                     isLoading={checkingIn}
                     loadingText="Đang check-in…"
                     onClick={() => void handleOneClickCheckIn(false)}
@@ -475,7 +481,12 @@ export function CounterPage({ onNavigate, onLoggedOut, initialSearch }: CounterP
               </div>
               {activeMembershipEndDate && <div><dt>Hạn sử dụng</dt><dd>{formatDateVn(activeMembershipEndDate)}</dd></div>}
             </dl>
-            {memberStatus !== 'LOCKED' && recentVisit && recentVisit.memberId === member.id && (
+            {canCheckIn && memberStatus !== 'LOCKED' && checkInEligible === false && (
+              <p id="check-in-requirement" className="mt-3 text-sm text-status-warning">
+                Để check-in, học viên cần có gói còn hiệu lực hoặc đã đăng ký thành công một lớp sắp khai giảng hoặc đang học.
+              </p>
+            )}
+            {canCheckIn && checkInEligible && recentVisit && recentVisit.memberId === member.id && (
               <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 p-4">
                 <p className="grow">{recentVisit.message} Ghi thêm một lượt vào?</p>
                 <Button variant="secondary" onClick={() => setRecentVisit(undefined)}>Hủy</Button>

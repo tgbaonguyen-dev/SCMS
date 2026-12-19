@@ -27,6 +27,7 @@ public sealed record ManagedMemberDetailDto(
     int ActiveClassCount,
     IReadOnlyList<ManagedMemberActiveClassDto> ActiveClasses,
     int MaxPurchaseDays,
+    bool CheckInEligible,
     int? CurrentMembershipId = null);
 
 public sealed record UpdateManagedMemberRequest(

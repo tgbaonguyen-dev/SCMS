@@ -108,7 +108,7 @@ public sealed class DeskMemberService
 
     public async Task<ManagedMemberDetailDto> GetDetailAsync(int id, CancellationToken ct = default)
     {
-        MemberDetailRow detail = await _accounts.GetMemberDetailAsync(id, ct)
+        MemberDetailRow detail = await _accounts.GetMemberDetailAsync(id, ScheduleTimeHelper.TodayVietnam(), ct)
             ?? throw new NotFoundException("Không tìm thấy hồ sơ thành viên.");
 
         bool isManager = _actor.RoleCode == RoleCodes.Manager;
@@ -326,6 +326,7 @@ public sealed class DeskMemberService
             row.ActiveClasses.Select(c => new ManagedMemberActiveClassDto(c.Id, c.Name, c.EnrollmentId,
                 c.FirstStart, c.PaidClass ? c.FirstStart?.AddHours(-refundHours) : null)).ToList(),
             maxPurchaseDays,
+            row.Status != AccountStatusCodes.Locked && (row.HasActiveMembership || row.ActiveClasses.Count > 0),
             row.CurrentMembershipId);
     }
 

@@ -15,6 +15,7 @@
  */
 export const SHARED_SPECS = {
   readOnly: [
+    'reception-check-in.spec.ts',
     'coach-sent-tickets.spec.ts',
     'coach-plan-detail.spec.ts',
   'manager-classes-table.spec.ts',

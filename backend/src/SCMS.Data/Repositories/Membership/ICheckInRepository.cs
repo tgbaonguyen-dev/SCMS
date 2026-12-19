@@ -15,5 +15,7 @@ public interface ICheckInRepository
     Task<DateTime?> GetLatestCheckedInAtAsync(int memberId, CancellationToken ct = default)
         => Task.FromResult<DateTime?>(null);
 
+    Task<bool> HasCurrentEnrollmentAsync(int memberId, CancellationToken ct = default);
+
     void Add(CheckIn checkIn);
 }

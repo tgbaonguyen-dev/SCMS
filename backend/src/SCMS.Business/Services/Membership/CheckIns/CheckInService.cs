@@ -42,6 +42,19 @@ public class CheckInService : ICheckInService
     {
         await ValidationHelper.ValidateAndThrowAsync(_createValidator, request, ct);
 
+        CheckInResultDto? result = null;
+        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        {
+            await _unitOfWork.AcquireAdvisoryLockAsync($"check-in:{request.MemberId}", token);
+            result = await RecordVisitAsync(request, token);
+        }, ct);
+
+        _logger.LogInformation("Recorded check-in {CheckInId} for member {MemberId}", result!.CheckInId, request.MemberId);
+        return result;
+    }
+
+    private async Task<CheckInResultDto> RecordVisitAsync(CreateCheckInRequest request, CancellationToken ct)
+    {
         User? member = await _membershipRepository.GetMemberForCheckInAsync(request.MemberId, ct);
         if (member == null)
         {
@@ -59,9 +72,14 @@ public class CheckInService : ICheckInService
         DateOnly todayVn = ScheduleTimeHelper.TodayVietnam();
         SCMS.Domain.Entities.Membership? active = memberships.FirstOrDefault(m =>
             m.Status == MembershipStatuses.Active && m.StartDate <= todayVn && m.EndDate >= todayVn);
-        SCMS.Domain.Entities.Membership? latest = active ?? memberships.FirstOrDefault();
+        if (active is null && !await _checkInRepository.HasCurrentEnrollmentAsync(member.Id, ct))
+        {
+            throw new BusinessException(
+                "Học viên cần có gói còn hiệu lực hoặc đã đăng ký thành công lớp sắp khai giảng hoặc đang học để check-in.",
+                "CHECK_IN_NOT_ELIGIBLE");
+        }
 
-        DateOnly? expiresOn = latest?.EndDate;
+        DateOnly? expiresOn = active?.EndDate;
         if (active != null)
         {
             DateOnly chainEnd = active.EndDate;
@@ -80,27 +98,20 @@ public class CheckInService : ICheckInService
             expiresOn = chainEnd;
         }
 
-        var checkIn = new CheckIn { MemberId = member.Id, RecordedBy = _currentUser.UserId };
-        await _unitOfWork.ExecuteInTransactionAsync(async token =>
+        DateTime now = DateTime.UtcNow;
+        if (!request.Force)
         {
-            await _unitOfWork.AcquireAdvisoryLockAsync($"check-in:{member.Id}", token);
-            DateTime now = DateTime.UtcNow;
-            if (!request.Force)
+            DateTime? previous = await _checkInRepository.GetLatestCheckedInAtAsync(member.Id, ct);
+            if (previous.HasValue && previous.Value >= now.AddMinutes(-30))
             {
-                DateTime? previous = await _checkInRepository.GetLatestCheckedInAtAsync(member.Id, token);
-                if (previous.HasValue && previous.Value >= now.AddMinutes(-30))
-                {
-                    string time = ScheduleTimeHelper.FormatVietnamDateTime(previous.Value);
-                    throw new ConflictException($"Học viên đã check-in lúc {time} trong vòng 30 phút qua.", "RECENT_CHECK_IN");
-                }
+                string time = ScheduleTimeHelper.FormatVietnamDateTime(previous.Value);
+                throw new ConflictException($"Học viên đã check-in lúc {time} trong vòng 30 phút qua.", "RECENT_CHECK_IN");
             }
+        }
 
-            checkIn.CheckedInAt = now;
-            _checkInRepository.Add(checkIn);
-            await _unitOfWork.SaveChangesAsync(token);
-        }, ct);
-
-        _logger.LogInformation("Recorded check-in {CheckInId} for member {MemberId}", checkIn.Id, member.Id);
+        var checkIn = new CheckIn { MemberId = member.Id, RecordedBy = _currentUser.UserId, CheckedInAt = now };
+        _checkInRepository.Add(checkIn);
+        await _unitOfWork.SaveChangesAsync(ct);
 
         return new CheckInResultDto
         {
@@ -108,7 +119,7 @@ public class CheckInService : ICheckInService
             MemberId = member.Id,
             MemberName = member.FullName,
             CheckedInAt = checkIn.CheckedInAt,
-            MembershipStatus = active != null ? MembershipStatuses.Active : (latest?.Status ?? "NONE"),
+            MembershipStatus = active?.Status ?? memberships.FirstOrDefault()?.Status ?? "NONE",
             ExpiresOn = expiresOn
         };
     }

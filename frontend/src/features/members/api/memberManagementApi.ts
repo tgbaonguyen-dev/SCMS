@@ -60,6 +60,7 @@ export interface ManagedMemberDetailDto {
   currentMembershipId?: number | null
   activeClassCount: number
   activeClasses: ManagedMemberActiveClass[]
+  checkInEligible: boolean
 }
 
 export interface DeskChangeEmailSendOtpResponse {

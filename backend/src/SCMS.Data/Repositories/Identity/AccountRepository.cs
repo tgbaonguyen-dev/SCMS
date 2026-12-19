@@ -221,11 +221,9 @@ public class AccountRepository
             .SingleOrDefaultAsync(ct);
     }
 
-    public async Task<MemberDetailRow?> GetMemberDetailAsync(int id, CancellationToken ct = default)
+    public async Task<MemberDetailRow?> GetMemberDetailAsync(int id, DateOnly today, CancellationToken ct = default)
     {
-        var activeEnrollments = _db.Enrollments.AsNoTracking()
-            .Where(e => e.MemberId == id && e.Status == EnrollmentStatuses.Enrolled &&
-                e.Class.DeletedAt == null && (e.Class.Status == ClassStatuses.Open || e.Class.Status == ClassStatuses.Ongoing))
+        var activeEnrollments = _db.CurrentEnrollments().Where(e => e.MemberId == id)
             .OrderBy(e => e.Class.Name)
             .Select(e => new MemberActiveClassRow(e.ClassId, e.Class.Name, e.Id,
                 e.Class.Status == ClassStatuses.Open
@@ -255,6 +253,8 @@ public class AccountRepository
                 profile.EmergencyContactName,
                 profile.EmergencyContactPhone,
                 profile.AiConsent,
+                HasActiveMembership = profile.User.MembershipMembers.Any(m =>
+                    m.Status == MembershipStatuses.Active && m.StartDate <= today && m.EndDate >= today),
                 PaidThrough = profile.User.MembershipMembers
                     .Where(m => m.Status == MembershipStatuses.Active || m.Status == MembershipStatuses.PendingStart)
                     .Max(m => (DateOnly?)m.EndDate),
@@ -297,6 +297,7 @@ public class AccountRepository
             raw.Current == null ? "NONE" : raw.Current.Status,
             raw.PaidThrough ?? raw.Current?.EndDate,
             classes,
+            raw.HasActiveMembership,
             raw.Current?.Id);
     }
 
@@ -337,8 +338,7 @@ public class AccountRepository
             profiles = profiles.Where(profile => profile.User.Status == status);
         }
 
-        var activeEnrollments = _db.Enrollments.Where(e => e.Status == EnrollmentStatuses.Enrolled &&
-            e.Class.DeletedAt == null && (e.Class.Status == ClassStatuses.Open || e.Class.Status == ClassStatuses.Ongoing));
+        var activeEnrollments = _db.CurrentEnrollments();
         if (classId.HasValue)
         {
             profiles = profiles.Where(profile => activeEnrollments.Any(e =>
